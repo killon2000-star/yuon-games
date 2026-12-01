@@ -498,29 +498,43 @@ function renderMap(){
   });
 }
 
+function viewSize(){
+  var vv=window.visualViewport;
+  return {
+    W:Math.round((vv&&vv.width)?vv.width:window.innerWidth),
+    H:Math.round((vv&&vv.height)?vv.height:window.innerHeight),
+    top:Math.round((vv&&vv.offsetTop)?vv.offsetTop:0)
+  };
+}
+function syncViewport(){
+  var v=viewSize();
+  var root=document.documentElement;
+  root.style.setProperty('--app-h', v.H+'px');
+  root.style.setProperty('--app-top', v.top+'px');
+}
 function setUiScale(){
-  var W=window.innerWidth, H=window.innerHeight, land=W>H, s;
+  var v=viewSize(), W=v.W, H=v.H, land=W>H, s;
   if(!land){
-    var board=Math.max(160, W-32);
-    var chrome=86+140+190+210; // top+hud+mascot+boosters at scale 1
-    var avail=H-board-24;
-    s=Math.min(1.05, avail/chrome);
-    s=Math.min(s, Math.max(0.52, (W-16)/500));
-    // 부스터 4개가 가로에 정사각형으로 들어가게
-    s=Math.min(s, (W-24)/(4*120+3*22));
-    s=Math.max(0.52, s);
+    var chrome=86+140+190+200; // top+hud+mascot+boosters (labels inside)
+    s=Math.min(1.05, (W-16)/500, (W-24)/(4*120+3*22));
+    var boardWant=Math.max(160, W-32);
+    var room=H-boardWant-20;
+    if(room<chrome*s) s=Math.min(s, room/chrome);
+    s=Math.max(0.42, s);
   } else {
     var sideW=Math.min(480, W*0.38);
     var sideH=Math.max(200, H-80);
     s=Math.min(sideW/420, sideH/640, 1.05);
     var botW=4*88+3*16;
     s=Math.min(s, (sideW-8)/botW);
-    s=Math.max(0.55, s);
+    s=Math.max(0.5, s);
   }
   document.documentElement.style.setProperty('--ui', String(Math.round(s*1000)/1000));
 }
 function orient(){
-  var land=window.innerWidth>window.innerHeight;
+  syncViewport();
+  var v=viewSize();
+  var land=v.W>v.H;
   document.body.classList.toggle('land', land);
   $('stage').classList.toggle('land', land);
   $('stage').classList.toggle('portrait', !land);
@@ -565,6 +579,10 @@ function bind(){
   cv.addEventListener('pointercancel', function(){ ptr=null; });
   document.addEventListener('pointerdown', function(){ Music.unlock(); }, {passive:true});
   window.addEventListener('resize', function(){ clearTimeout(orient._t); orient._t=setTimeout(orient, 80); });
+  if(window.visualViewport){
+    visualViewport.addEventListener('resize', function(){ clearTimeout(orient._t); orient._t=setTimeout(orient, 40); });
+    visualViewport.addEventListener('scroll', function(){ clearTimeout(orient._vv); orient._vv=setTimeout(syncViewport, 20); });
+  }
   setInterval(function(){
     if(G.screen!=='game'||G.mood) return;
     G.blink=true; drawMascot();
@@ -634,6 +652,7 @@ function boot(){
   document.querySelectorAll('.stot').forEach(function(el){ el.textContent=tot; });
   document.querySelectorAll('#bMus,#gMus').forEach(function(b){ b.classList.toggle('off', !Music.on); });
   updatePlayBtn();
+  syncViewport();
   orient();
   showScr('title');
   hookApi();
