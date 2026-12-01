@@ -450,6 +450,29 @@ function hint(board, goals){
         });
       }
     });
+    if(goals){
+      var needIce=goals.some(function(gl){ return gl.kind==='ice' && gl.n>0; });
+      var needWake=goals.some(function(gl){ return gl.kind==='wake' && gl.n>0; });
+      if(needIce || needWake){
+        var seen={};
+        groups.forEach(function(g){
+          g.cells.forEach(function(p){ seen[p.r+','+p.c]=1; });
+        });
+        Object.keys(seen).forEach(function(k){
+          var rc=k.split(','), r=+rc[0], c=+rc[1];
+          var cell=tmp[r]&&tmp[r][c];
+          if(needIce && cell && cell.ice) s+=8;
+          if(needWake || needIce){
+            DIR4.forEach(function(d){
+              var nr=r+d[0], nc=c+d[1], nb=tmp[nr]&&tmp[nr][nc];
+              if(!nb) return;
+              if(needIce && nb.ice) s+=5;
+              if(needWake && nb.sleepy) s+=18;
+            });
+          }
+        });
+      }
+    }
     return s;
   }
   moves.sort(function(a,b){ return score(b)-score(a); });

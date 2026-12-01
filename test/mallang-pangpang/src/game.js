@@ -14,7 +14,7 @@ var SAY={
 function pickSay(k){ var a=SAY[k]||SAY.idle; return a[(Math.random()*a.length)|0]; }
 
 var G={
-  screen:'title', st:null, save:{coins:0, max:1, stars:{}, music:true},
+  screen:'title', st:null, save:{coins:0, max:1, stars:{}, music:true, plv:1, xp:0},
   sel:null, busy:false, fast:false, say:'', mood:0, blink:false,
   sprites:[], parts:[], hintCells:null, lastSnap:null,
   layout:{pad:36, gap:8, cell:80, size:0, land:false}
@@ -190,7 +190,7 @@ function drawGoals(){
     box.appendChild(d);
   });
   $('movesN').textContent=G.st.moves;
-  $('gLv').textContent='레벨 '+G.st.id;
+  $('gLv').textContent='스테이지 '+G.st.id;
   $('nUndo').textContent=G.st.undos;
   $('nHint').textContent=G.st.hints;
   document.querySelectorAll('.coin').forEach(function(el){ el.textContent=coins().toLocaleString('ko-KR'); });
@@ -204,8 +204,8 @@ function drawTitleFx(){
   var c=cv.getContext('2d'), W=cv.width, H=cv.height;
   c.clearRect(0,0,W,H);
   var items=[
-    {x:W*0.10,y:H*0.13,s:Math.min(96,W*0.09),t:'guk'},
-    {x:W*0.92,y:H*0.15,s:Math.min(86,W*0.08),t:'yuza'},
+    {x:W*0.10,y:H*0.22,s:Math.min(96,W*0.09),t:'guk'},
+    {x:W*0.92,y:H*0.23,s:Math.min(86,W*0.08),t:'yuza'},
     {x:W*0.09,y:H*0.36,s:Math.min(88,W*0.08),t:'flower'},
     {x:W*0.93,y:H*0.36,s:Math.min(80,W*0.075),t:'jelly',special:'h'},
     {x:W*0.10,y:H*0.58,s:Math.min(84,W*0.08),t:'leaf'},
@@ -225,13 +225,14 @@ function snapshot(){
   };
 }
 function nextLevelId(){
-  var id=(G.st&&G.st.id)||1;
-  return Math.min(LEVELS.length, id+1);
+  return ((G.st&&G.st.id)||1)+1;
 }
 
 function startLevel(id, seed){
-  var spec=getLevel(id||1);
-  G.st=Engine.makeLevelState(spec, seed||((Date.now()%100000)+id*17));
+  id=id||1;
+  var spec=getLevel(id);
+  var useSeed=(seed!=null)?seed:(spec.seed!=null?spec.seed:((Date.now()%100000)+id*17));
+  G.st=Engine.makeLevelState(spec, useSeed);
   G.sel=null; G.hintCells=null; G.lastSnap=null; G.busy=false; G.parts=[];
   showScr('game');
   closeOv();
@@ -261,11 +262,15 @@ function finishWin(){
   G.st.won=true;
   G.st.stars=Engine.starsFor(G.st.moves, G.st.movesMax);
   coins(30);
-  if(G.st.id>= (G.save.max||1)) G.save.max=Math.min(LEVELS.length, G.st.id+1);
+  if(G.st.id>= (G.save.max||1)) G.save.max=G.st.id+1;
   var prev=G.save.stars[G.st.id]|0;
   if(G.st.stars>prev) G.save.stars[G.st.id]=G.st.stars;
+  var before={plv:playerLv(), xp:playerXp(), need:xpToNext(playerLv())};
+  var xpGain=xpForStars(G.st.stars);
+  var xpRes=grantXp(xpGain);
   writeSave();
   drawGoals();
+  drawXpHud();
   say('win'); mood(1, 2000);
   Music.jingle('clear');
   $('wTitle').textContent='스테이지 클리어!';
@@ -276,8 +281,11 @@ function finishWin(){
   var stars=document.querySelectorAll('#ovWin .stars i');
   for(var i=0;i<3;i++) stars[i].classList.toggle('off', i>=G.st.stars);
   drawCapyOn('capyW', 1, false);
+  paintXp('W', before.plv, before.xp, before.need);
+  if($('xpNumW')) $('xpNumW').textContent='+'+xpGain;
   openOv('ovWin');
   updatePlayBtn();
+  animateWinXp(before, xpRes);
 }
 function finishFail(){
   G.st.lost=true;
@@ -480,22 +488,33 @@ function doShuffle(){
 function doRetry(){ if(!G.st) return; closeOv(); startLevel(G.st.id); }
 
 function updatePlayBtn(){
-  var n=Math.min(LEVELS.length, G.save.max||1);
-  var lab=$('tLv'); if(lab) lab.textContent='Lv '+n;
+  var n=G.save.max||1;
+  var lab=$('tLv'); if(lab) lab.textContent='스테이지 '+n;
+  drawXpHud();
 }
 function renderMap(){
   var box=$('mapGrid'); if(!box) return;
   box.innerHTML='';
-  LEVELS.forEach(function(lv){
+  var cap=typeof HANDCRAFTED==='number'?HANDCRAFTED:50;
+  var last=Math.max(cap, G.save.max||1);
+  var i;
+  for(i=1;i<=last;i++){
+    if(i===cap+1){
+      var hd=document.createElement('div');
+      hd.className='map-end';
+      hd.textContent='50레벨 다음부터는 끝없이 이어져요';
+      box.appendChild(hd);
+    }
     var b=document.createElement('button');
-    var unlocked=lv.id<= (G.save.max||1);
+    var unlocked=i<= (G.save.max||1);
     b.className='nd'+(unlocked?'':' lock');
     b.disabled=!unlocked;
-    var st=G.save.stars[lv.id]|0;
-    b.innerHTML='<b>'+lv.id+'</b><small>'+(unlocked?('★★★'.slice(0,st)+'☆☆☆'.slice(st,3)):'잠김')+'</small>';
-    b.onclick=function(){ if(unlocked) startLevel(lv.id); };
+    var st=G.save.stars[i]|0;
+    b.innerHTML='<b>'+i+'</b><small>'+(unlocked?('★★★'.slice(0,st)+'☆☆☆'.slice(st,3)):'잠김')+'</small>';
+    b.setAttribute('data-id', String(i));
+    (function(id, ok){ b.onclick=function(){ if(ok) startLevel(id); }; })(i, unlocked);
     box.appendChild(b);
-  });
+  }
 }
 
 function viewSize(){
@@ -516,7 +535,7 @@ function syncViewport(){
 function setUiScale(){
   var v=viewSize(), W=v.W, H=v.H, land=W>H, s;
   if(!land){
-    var chrome=86+140+190+200; // top+hud+mascot+boosters (labels inside)
+    var chrome=86+36+140+190+200; // top+xp+hud+mascot+boosters
     s=Math.min(1.05, (W-16)/500, (W-24)/(4*120+3*22));
     var boardWant=Math.max(160, W-32);
     var room=H-boardWant-20;
@@ -545,11 +564,109 @@ function orient(){
   if(G.screen==='game' && G.st){ measureBoard(); syncSprites(); drawBoardCanvas(); }
 }
 
+
+function playerLv(){ return Math.max(1, G.save.plv|0 || 1); }
+function playerXp(){ return Math.max(0, G.save.xp|0); }
+function xpToNext(lv){ lv=lv||1; return 30+(lv-1)*12; }
+function xpForStars(stars){ return stars>=3?40:stars===2?25:15; }
+function grantXp(amount){
+  var ups=[], lv=playerLv(), xp=playerXp();
+  amount=amount|0; if(amount<0) amount=0;
+  xp+=amount;
+  while(xp>=xpToNext(lv)){
+    xp-=xpToNext(lv);
+    lv+=1;
+    var reward=20+lv*5;
+    G.save.coins=Math.max(0,(G.save.coins|0)+reward);
+    ups.push({lv:lv, coins:reward});
+  }
+  G.save.plv=lv; G.save.xp=xp;
+  writeSave();
+  return {amount:amount, ups:ups, plv:lv, xp:xp, need:xpToNext(lv)};
+}
+function paintXp(suf, lv, xp, need){
+  var badge=$('xpBadge'+suf), bar=$('xpBar'+suf), num=$('xpNum'+suf);
+  if(badge) badge.textContent='Lv '+lv;
+  if(bar){
+    bar.style.transition='none';
+    bar.style.width=Math.max(0, Math.min(100, need? (xp/need*100):0))+'%';
+  }
+  if(num && suf!=='W') num.textContent=xp+'/'+need;
+}
+function drawXpHud(){
+  var lv=playerLv(), xp=playerXp(), need=xpToNext(lv);
+  paintXp('T', lv, xp, need);
+  paintXp('G', lv, xp, need);
+}
+function animateWinXp(before, res){
+  var bar=$('xpBarW'), badge=$('xpBadgeW');
+  if(!bar) return;
+  function setW(pct, trans){
+    bar.style.transition=trans?('width '+trans+'ms ease'):'none';
+    bar.style.width=Math.max(0,Math.min(100,pct))+'%';
+  }
+  function showUp(){
+    if(!res.ups||!res.ups.length) return;
+    var last=res.ups[res.ups.length-1];
+    var coins=res.ups.reduce(function(n,u){ return n+u.coins; },0);
+    if($('upRate')) $('upRate').textContent='Lv '+last.lv;
+    if($('upCoins')) $('upCoins').textContent='+'+coins;
+    if($('capyUp')) drawCapyOn('capyUp', 1, false);
+    var ov=$('ovLvup'); if(ov){ ov.classList.add('on'); $('stage').classList.add('has-ov'); }
+    drawXpHud();
+  }
+  setW(before.need? (before.xp/before.need*100):0, 0);
+  requestAnimationFrame(function(){
+    if(res.ups && res.ups.length){
+      setTimeout(function(){ setW(100, 500); }, 40);
+      setTimeout(function(){
+        if(badge) badge.textContent='Lv '+res.plv;
+        setW(0, 0);
+        requestAnimationFrame(function(){ setW(res.need?(res.xp/res.need*100):0, 500); });
+      }, 620);
+      setTimeout(showUp, 1200);
+    } else {
+      setTimeout(function(){ setW(res.need?(res.xp/res.need*100):0, 600); }, 40);
+    }
+  });
+}
+
+var quitFrom=null;
+function isStandalone(){
+  if(window.navigator && window.navigator.standalone) return true;
+  try{ return !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); }catch(e){ return false; }
+}
+function askQuit(from){
+  quitFrom=from||'title';
+  openOv('ovQuit');
+}
+function cancelQuit(){
+  if(quitFrom==='pause') openOv('ovPause');
+  else closeOv();
+  quitFrom=null;
+}
+function confirmQuit(){
+  writeSave();
+  if(typeof Music!=='undefined' && Music.stop) Music.stop();
+  try{ window.close(); }catch(e){}
+  setTimeout(function(){
+    var hint=$('byeHint');
+    if(hint) hint.style.display=isStandalone()?'none':'block';
+    if($('capyBye')) drawCapyOn('capyBye', 1, false);
+    openOv('ovBye');
+  }, 60);
+}
+function restartFromBye(){
+  closeOv();
+  if(typeof Music!=='undefined' && Music.on){ Music.unlock(); Music.play('title'); }
+  showScr('title');
+}
+
 function soon(){ toast('곧 열려요. 지금은 본편을 먼저 해요!'); }
 
 function bind(){
   document.querySelectorAll('i[data-ic]').forEach(function(el){ el.outerHTML=ICON(el.getAttribute('data-ic')); });
-  $('bPlay').onclick=function(){ Music.unlock(); startLevel(Math.min(LEVELS.length, G.save.max||1)); };
+  $('bPlay').onclick=function(){ Music.unlock(); startLevel(G.save.max||1); };
   $('bLevels').onclick=function(){ Music.unlock(); renderMap(); showScr('levels'); };
   $('lBack').onclick=function(){ showScr('title'); };
   $('bDaily').onclick=soon; $('bGift').onclick=soon; $('bShop').onclick=soon; $('bRank').onclick=soon;
@@ -557,6 +674,13 @@ function bind(){
   $('pResume').onclick=function(){ closeOv(); };
   $('pRetry').onclick=doRetry; $('pMap').onclick=function(){ closeOv(); renderMap(); showScr('levels'); };
   $('pHome').onclick=function(){ closeOv(); showScr('title'); };
+  if($('bQuit')) $('bQuit').onclick=function(){ askQuit('title'); };
+  if($('pQuit')) $('pQuit').onclick=function(){ askQuit('pause'); };
+  if($('qNo')) $('qNo').onclick=cancelQuit;
+  if($('qYes')) $('qYes').onclick=confirmQuit;
+  if($('byeRestart')) $('byeRestart').onclick=restartFromBye;
+  if($('upOk')) $('upOk').onclick=function(){ document.getElementById('ovLvup').classList.remove('on'); };
+
   $('bUndo').onclick=doUndo; $('bHint').onclick=doHint; $('bShuffle').onclick=doShuffle; $('bRestart').onclick=doRetry;
   $('wNext').onclick=function(){ closeOv(); startLevel(nextLevelId()); };
   $('wReplay').onclick=doRetry; $('wMap').onclick=function(){ closeOv(); renderMap(); showScr('levels'); };
@@ -603,7 +727,7 @@ function hookApi(){
         goals:G.st.goals.map(function(g){ return {kind:g.kind,t:g.t,n:g.n,max:g.max}; }),
         won:!!G.st.won, lost:!!G.st.lost, stars:G.st.stars, coins:coins(),
         busy:G.busy, undos:G.st.undos, hints:G.st.hints, shuffles:G.st.shuffles,
-        hasSpecial: G.st.board.some(function(row){ return row.some(function(c){ return c&&c.special; }); })
+        hasSpecial: G.st.board.some(function(row){ return row.some(function(c){ return c&&c.special; }); }), plv:playerLv(), xp:playerXp(), xpNeed:xpToNext(playerLv())
       };
     },
     hint:function(){ return G.st?Engine.hint(G.st.board,G.st.goals):null; },
@@ -624,7 +748,13 @@ function hookApi(){
     },
     clickNext:function(){ $('wNext').click(); },
     retry:doRetry,
+    askQuit:function(from){ askQuit(from||'title'); },
+    confirmQuit:confirmQuit,
+    grantXp:grantXp,
+    drawXpHud:drawXpHud,
+    playerLv:playerLv,
     showTitle:function(){ closeOv(); showScr('title'); },
+
     showMap:function(){ closeOv(); renderMap(); showScr('levels'); },
     cellPoint:function(r,c){
       var cv=$('board'), L=G.layout, rect=cv.getBoundingClientRect();
@@ -632,7 +762,7 @@ function hookApi(){
       return {x:rect.left+p.x*(rect.width/cv.width), y:rect.top+p.y*(rect.height/cv.height)};
     },
     boxes:function(){
-      var ids=['bMus','bFs','bLang','gMus','gFs','gLang','gMenu','gLv','coinPill','coinPill2','capyG','capyTitle','logo','board','goals','moves','bot','say'];
+      var ids=['bMus','bFs','bLang','gMus','gFs','gLang','gMenu','gLv','coinPill','coinPill2','capyG','capyTitle','logo','board','goals','moves','bot','say','xpTitle','xpGame','bQuit','pQuit'];
       var o={};
       ids.forEach(function(id){
         var el=$(id); if(!el) el=document.querySelector('.'+id);
@@ -653,7 +783,10 @@ function boot(){
   var tot=0; Object.keys(G.save.stars||{}).forEach(function(k){ tot+=G.save.stars[k]|0; });
   document.querySelectorAll('.stot').forEach(function(el){ el.textContent=tot; });
   document.querySelectorAll('#bMus,#gMus').forEach(function(b){ b.classList.toggle('off', !Music.on); });
+  if(!(G.save.plv>=1)) G.save.plv=1;
+  if(!(G.save.xp>=0)) G.save.xp=0;
   updatePlayBtn();
+  drawXpHud();
   syncViewport();
   orient();
   showScr('title');

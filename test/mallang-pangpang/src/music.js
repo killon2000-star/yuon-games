@@ -33,5 +33,5 @@ var Music=(function(){
     if(on){ unlocked=true; if(cur) play(cur); else play('title'); }
     else stopAll();
   }
-  return {play:play,jingle:jingle,unlock:unlock,set:set, get on(){return on;}, get cur(){return cur;}};
+  return {play:play,jingle:jingle,unlock:unlock,set:set,stop:stopAll, get on(){return on;}, get cur(){return cur;}};
 })();

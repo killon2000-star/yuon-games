@@ -149,7 +149,9 @@ button{font-family:inherit;color:var(--ink);cursor:pointer}
 #stage.has-ov .bot{pointer-events:none}
 #toast{position:absolute;left:50%;bottom:18%;transform:translateX(-50%) translateY(8px);background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px 16px 12px;font-weight:800;line-height:1.3;box-shadow:0 4px 0 var(--ink);z-index:20;opacity:0;pointer-events:none;transition:.2s;max-width:86%;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%)}
-#mapGrid{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:16px;align-content:center;max-width:700px;width:100%;margin:0 auto}
+#scr-levels{min-height:0}
+#mapGrid{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:12px 16px 20px;align-content:start;max-width:700px;width:100%;margin:0 auto;overflow:auto;min-height:0;-webkit-overflow-scrolling:touch}
+.map-end{grid-column:1/-1;text-align:center;font-weight:800;font-size:14px;line-height:1.3;opacity:.8;padding:8px 6px 4px}
 .nd{border:3px solid var(--ink);border-radius:20px;background:linear-gradient(#fff6c9,#ffd968);box-shadow:0 4px 0 var(--ink);height:auto;min-height:86px;padding:8px 6px 10px;font-weight:900;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .nd b{font-size:26px}
 .nd small{font-size:13px;color:#e09a2e}
@@ -173,6 +175,29 @@ body.land .top{padding:calc(8px * var(--ui)) 16px calc(4px * var(--ui))}
 body.land .moves{width:calc(96px * var(--ui));height:calc(96px * var(--ui))}
 body.land .moves b{font-size:calc(38px * var(--ui))}
 body.land .moves span{font-size:calc(13px * var(--ui))}
+
+.xp-row{display:flex;align-items:center;gap:8px;padding:2px 14px 8px;flex:none;position:relative;z-index:5}
+.xp-badge{flex:none;background:linear-gradient(#fff6c9,#ffd968);border:2.5px solid var(--ink);border-radius:14px;padding:4px 10px 5px;font-weight:900;font-size:14px;line-height:1.25;box-shadow:0 2px 0 var(--ink);overflow:visible}
+.xp-track{flex:1;height:12px;min-width:48px;border:2.5px solid var(--ink);border-radius:8px;background:#fff;overflow:hidden;box-shadow:inset 0 1px 0 #fff}
+.xp-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd36e,#ff8fab 70%,#ff6f97);border-radius:5px;transform-origin:left center}
+.xp-num{flex:none;font-size:12px;font-weight:800;line-height:1.25;opacity:.85;min-width:52px;text-align:right;padding:1px 0}
+#scr-game .xp-row{padding:calc(2px * var(--ui)) calc(16px * var(--ui)) calc(6px * var(--ui));gap:calc(8px * var(--ui))}
+#scr-game .xp-badge{font-size:calc(16px * var(--ui));padding:calc(4px * var(--ui)) calc(10px * var(--ui)) calc(5px * var(--ui));border-radius:calc(14px * var(--ui))}
+#scr-game .xp-track{height:calc(12px * var(--ui))}
+#scr-game .xp-num{font-size:calc(13px * var(--ui))}
+.xp-row.in-win{width:100%;padding:6px 0 10px;box-sizing:border-box}
+.quit-link{margin-top:6px;background:none;border:none;box-shadow:none;font-size:14px;font-weight:800;line-height:1.25;padding:6px 12px 8px;opacity:.78;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+.quit-btn{margin-top:14px;width:100%;padding:10px 16px 12px;border:3px solid var(--ink);border-radius:20px;background:linear-gradient(#fff,#fff4f0);font-weight:800;font-size:18px;line-height:1.25;box-shadow:0 3px 0 var(--ink)}
+.ask{font-size:clamp(18px,4vw,26px);font-weight:900;line-height:1.3;text-align:center;padding:8px 8px 16px}
+.row2{display:flex;gap:10px;width:100%}
+.row2 .big{flex:1;width:auto;font-size:clamp(16px,3.6vw,24px);padding:12px 10px 14px}
+.ghost{background:linear-gradient(#fff,#fff4f0)!important}
+#capyBye,#capyUp{width:min(280px,62vw);height:min(180px,24vh);display:block;margin:4px 0}
+.bye-hint{font-size:14px;font-weight:800;line-height:1.3;opacity:.8;text-align:center;padding:6px 8px 4px}
+#ovLvup{z-index:12}
+#ovQuit,#ovBye{z-index:11}
+#gLv{min-width:calc(170px * var(--ui));font-size:calc(22px * var(--ui))}
+
 @media (max-height: 820px){
   .hero{max-height:none;min-height:56px}
   .logo{font-size:clamp(28px,8vw,72px);padding:.16em .24em .2em;-webkit-text-stroke:6px var(--ink);text-shadow:0 4px 0 var(--ink),0 8px 10px rgba(91,70,54,.28)}
@@ -183,6 +208,8 @@ body.land .moves span{font-size:calc(13px * var(--ui))}
   .tile2{min-height:min(56px,8.5dvh);height:auto}
   .trow,.trow2{margin-top:6px;gap:8px}
   .big{padding:10px 14px 12px}
+  .quit-link{margin-top:4px;padding:4px 10px 6px}
+  .xp-row{padding:1px 12px 6px}
   .card{padding:28px 18px 18px}
   .ribbon{font-size:clamp(20px,5vw,32px);padding:8px 20px 10px;margin-top:-42px}
   #capyW,#capyF{height:min(150px,20vh);margin-top:0}
@@ -211,6 +238,11 @@ body.land .moves span{font-size:calc(13px * var(--ui))}
       <button class="ib b lang" id="bLang" aria-label="언어">한</button>
     </div>
   </div>
+  <div class="xp-row" id="xpTitle">
+    <div class="xp-badge" id="xpBadgeT">Lv 1</div>
+    <div class="xp-track"><i id="xpBarT"></i></div>
+    <div class="xp-num" id="xpNumT">0/30</div>
+  </div>
   <div class="tmain">
     <div class="hero">
       <div class="burst"></div>
@@ -229,6 +261,7 @@ body.land .moves span{font-size:calc(13px * var(--ui))}
         <button class="tile tile2 g" id="bShop"><i data-ic="shirt"></i><span>꾸미기</span></button>
         <button class="tile tile2 v" id="bRank"><i data-ic="trophy"></i><span>랭킹</span></button>
       </div>
+      <button class="quit-link" id="bQuit" type="button">게임 종료</button>
     </div>
   </div>
 </section>
@@ -254,6 +287,11 @@ body.land .moves span{font-size:calc(13px * var(--ui))}
       <button class="ib b" id="gFs" aria-label="전체 화면"><i data-ic="full"></i></button>
       <button class="ib b lang" id="gLang" aria-label="언어">한</button>
     </div>
+  </div>
+  <div class="xp-row" id="xpGame">
+    <div class="xp-badge" id="xpBadgeG">Lv 1</div>
+    <div class="xp-track"><i id="xpBarG"></i></div>
+    <div class="xp-num" id="xpNumG">0/30</div>
   </div>
   <div class="game-body">
     <div class="hud" id="hud">
@@ -288,6 +326,11 @@ body.land .moves span{font-size:calc(13px * var(--ui))}
       <div><small>남은 수</small><b id="wMoves">0</b></div>
       <div><small>최고</small><b id="wBest">0</b></div>
     </div>
+    <div class="xp-row in-win" id="xpWin">
+      <div class="xp-badge" id="xpBadgeW">Lv 1</div>
+      <div class="xp-track"><i id="xpBarW"></i></div>
+      <div class="xp-num" id="xpNumW">+0</div>
+    </div>
     <div class="wcoins"><span class="cb"></span><span id="wCoins">+30</span></div>
     <button class="big play" id="wNext"><span>다음</span><i data-ic="play"></i></button>
     <div class="brow">
@@ -320,6 +363,38 @@ body.land .moves span{font-size:calc(13px * var(--ui))}
       <button class="ib b" id="pMap" aria-label="맵"><i data-ic="map"></i></button>
       <button class="ib b" id="pHome" aria-label="홈"><i data-ic="home"></i></button>
     </div>
+    <button class="quit-btn" id="pQuit" type="button">게임 종료</button>
+  </div>
+</div>
+
+<div class="ov" id="ovQuit">
+  <div class="card">
+    <div class="ribbon">잠깐만요</div>
+    <div class="ask">게임을 종료할까요?</div>
+    <div class="row2">
+      <button class="big ghost" id="qNo" type="button">계속하기</button>
+      <button class="big play" id="qYes" type="button">종료</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="ovBye">
+  <div class="card">
+    <div class="ribbon">안녕!</div>
+    <canvas id="capyBye" class="capy" width="420" height="300"></canvas>
+    <div class="rate">다음에 또 만나요!</div>
+    <div class="bye-hint" id="byeHint">브라우저 탭을 닫으면 끝나요</div>
+    <button class="big play" id="byeRestart" type="button">다시 시작</button>
+  </div>
+</div>
+
+<div class="ov" id="ovLvup">
+  <div class="card">
+    <div class="ribbon">레벨 업!</div>
+    <canvas id="capyUp" class="capy" width="420" height="300"></canvas>
+    <div class="rate" id="upRate">Lv 2</div>
+    <div class="wcoins"><span class="cb"></span><span id="upCoins">+25</span></div>
+    <button class="big play" id="upOk" type="button">확인</button>
   </div>
 </div>
 <div id="toast"></div>
