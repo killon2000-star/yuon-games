@@ -33,7 +33,7 @@ var Music=(function(){
     if(on){ unlocked=true; if(cur) play(cur); else play('title'); }
     else { var keep=cur; stopAll(); cur=keep; }
   }
-  return {play:play,jingle:jingle,unlock:unlock,set:set, get on(){return on;}, get cur(){return cur;}};
+  return {play:play,jingle:jingle,unlock:unlock,set:set,stop:stopAll, get on(){return on;}, get cur(){return cur;}};
 })();
 
 var Sfx=(function(){

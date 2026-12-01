@@ -214,6 +214,21 @@ body.compact .stats>div{padding:6px 6px 8px}
 body.compact .ov{padding:28px 12px 12px}
 body.short .scorebox .best{margin-top:1px}
 
+.quit{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:7px 16px 9px;
+  border:2.5px solid var(--ink);border-radius:18px;background:linear-gradient(#fff,#f4efe9);
+  font-weight:800;font-size:clamp(13px,3vw,16px);line-height:1.25;color:var(--ink);height:auto;overflow:visible;
+  box-shadow:0 2px 0 var(--ink);cursor:pointer}
+.quit:active{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+#pQuit{margin-top:14px;width:auto}
+.ov-root{top:0;z-index:20}
+#scr-bye .tmain{justify-content:center;gap:8px;padding:12px 16px 20px}
+#capyBye{width:min(260px,62vw);height:auto;aspect-ratio:140/112;display:block;margin:0 auto}
+.bye-msg{font-size:clamp(24px,6.4vw,40px);font-weight:900;line-height:1.25;padding:10px 16px 12px;overflow:visible;color:var(--ink)}
+.bye-hint{display:none;margin-top:8px;font-size:clamp(13px,3.2vw,16px);font-weight:800;line-height:1.25;opacity:.72;padding:6px 14px 8px;max-width:92%;overflow:visible}
+.bye-hint.on{display:block}
+body.compact .quit{margin-top:6px;padding:6px 14px 8px}
+body.compact #capyBye{width:min(200px,52vw)}
+body.compact .bye-msg{font-size:clamp(22px,6vw,32px);padding:6px 12px 8px}
 </style>
 </head>
 <body>
@@ -247,6 +262,7 @@ body.short .scorebox .best{margin-top:1px}
         <button class="tile b" id="bHow"><i data-ic="bulb"></i><span id="lbHow">게임 방법</span></button>
         <button class="tile g" id="bSet"><i data-ic="gear"></i><span id="lbSet">설정</span></button>
       </div>
+      <button class="quit" id="tQuit" type="button"><span id="lbTQuit">게임 종료</span></button>
     </div>
   </div>
 </section>
@@ -324,6 +340,7 @@ body.short .scorebox .best{margin-top:1px}
         <button class="ghost" id="pRestart"><span id="lbPRestart">다시 시작</span></button>
         <button class="ghost" id="pHome"><span id="lbPHome">처음으로</span></button>
       </div>
+      <button class="quit" id="pQuit" type="button"><span id="lbPQuit">게임 종료</span></button>
           </div>
     </div>
   </div>
@@ -375,6 +392,30 @@ body.short .scorebox .best{margin-top:1px}
     </div>
   </div>
 </section>
+
+  <div class="ov ov-root" id="ovExit">
+    <div class="card">
+      <div class="ribbon" id="xTitle">게임을 종료할까요?</div>
+      <div class="card-inner">
+        <div class="brow" style="margin-top:16px">
+          <button class="ghost" id="xYes"><span id="lbXYes">종료</span></button>
+          <button class="big" id="xNo" style="width:auto;flex:1;padding:12px 18px"><span id="lbXNo">계속하기</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="scr-bye" class="scr">
+    <div class="tmain">
+      <div class="hero bye-hero">
+        <div class="burst"></div>
+        <canvas id="capyBye" width="420" height="300"></canvas>
+      </div>
+      <div class="bye-msg" id="byeMsg">다음에 또 만나요!</div>
+      <button class="big" id="bByeAgain" type="button"><span id="lbByeAgain">다시 시작</span></button>
+      <div class="bye-hint" id="byeHint">브라우저 탭을 닫으면 끝나요</div>
+    </div>
+  </section>
 </div>
 
 <script src="src/mascot.js"></script>

@@ -32,7 +32,9 @@ var I18N={
     sayHint:'이 줄을 채우면 터져요!', sayClear:'잘했어! 펑!', sayCombo:'콤보다!',
     sayPerfect:'완벽해요!', sayOver:'다음엔 더 잘할 수 있어요', sayPlay:'블록을 끌어 놓아 보세요!',
     praise:['좋아요!','잘했어!','훌륭해요!','멋져요!','대단해요!'],
-    comboSub:'멋진 연속이에요'
+    comboSub:'멋진 연속이에요',
+    exit:'게임 종료', exitAsk:'게임을 종료할까요?', exitYes:'종료', exitNo:'계속하기',
+    bye:'다음에 또 만나요!', byeAgain:'다시 시작', closeHint:'브라우저 탭을 닫으면 끝나요'
   },
   en:{
     title:'Mellow Blocks', tagline:'Place the blocks and clear a line!', play:'Play', resume:'Continue',
@@ -54,7 +56,9 @@ var I18N={
     sayHint:'Fill this line to pop it!', sayClear:'Nice! Pop!', sayCombo:'Combo!',
     sayPerfect:'Perfect!', sayOver:'You will do even better next time', sayPlay:'Drag a block onto the board!',
     praise:['Good!','Great!','Excellent!','Amazing!','Unbelievable!'],
-    comboSub:'What a streak!'
+    comboSub:'What a streak!',
+    exit:'Exit game', exitAsk:'Leave the game?', exitYes:'Exit', exitNo:'Keep playing',
+    bye:'See you next time!', byeAgain:'Start again', closeHint:'Close this browser tab to finish'
   },
   id:{
     title:'Balok Lembut', tagline:'Letakkan balok dan hapus satu baris!', play:'Main', resume:'Lanjutkan',
@@ -76,7 +80,9 @@ var I18N={
     sayHint:'Isi baris ini untuk menghapusnya!', sayClear:'Bagus! Pop!', sayCombo:'Kombo!',
     sayPerfect:'Sempurna!', sayOver:'Lain kali pasti lebih baik', sayPlay:'Seret balok ke papan!',
     praise:['Bagus!','Hebat!','Luar biasa!','Menakjubkan!','Tak terpercaya!'],
-    comboSub:'Beruntun yang keren!'
+    comboSub:'Beruntun yang keren!',
+    exit:'Keluar permainan', exitAsk:'Keluar dari permainan?', exitYes:'Keluar', exitNo:'Tetap main',
+    bye:'Sampai jumpa lagi!', byeAgain:'Mulai lagi', closeHint:'Tutup tab browser ini untuk mengakhiri'
   }
 };
 var LANGS=['ko','en','id'];
@@ -311,6 +317,14 @@ function applyLang(){
   $('cTitle').textContent=T('confirm');
   $('lbYes').textContent=T('yes');
   $('lbNo').textContent=T('no');
+  $('lbTQuit').textContent=T('exit');
+  $('lbPQuit').textContent=T('exit');
+  $('xTitle').textContent=T('exitAsk');
+  $('lbXYes').textContent=T('exitYes');
+  $('lbXNo').textContent=T('exitNo');
+  $('byeMsg').textContent=T('bye');
+  $('lbByeAgain').textContent=T('byeAgain');
+  $('byeHint').textContent=T('closeHint');
   var how='<li>'+T('h1')+'</li><li>'+T('h2')+'</li><li>'+T('h3')+'</li><li>'+T('h4')+'</li>';
   $('howList').innerHTML=how;
   document.querySelectorAll('.ib.lang').forEach(function(b){ b.textContent=T('lang'); });
@@ -339,6 +353,19 @@ function syncMusicBtns(){
   if(ts){ ts.textContent=Sfx.on?T('on'):T('off'); ts.classList.toggle('on', Sfx.on); }
 }
 
+function isStandalone(){
+  try{
+    if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    if(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
+  }catch(e){}
+  return !!navigator.standalone;
+}
+function layoutBye(){
+  sizeCapy('capyBye');
+  drawCapyOn('capyBye', 1, false);
+  var hint=$('byeHint');
+  if(hint) hint.classList.toggle('on', !isStandalone());
+}
 function showScr(name){
   G.screen=name;
   document.querySelectorAll('.scr').forEach(function(s){ s.classList.toggle('on', s.id==='scr-'+name); });
@@ -346,6 +373,28 @@ function showScr(name){
   $('fxTitle').style.display=name==='title'?'block':'none';
   if(name==='title'){ Music.play('title'); drawCapyOn('capyTitle', 1, false); drawTitleFx(); refreshTitleMeta(); coinsUI(); }
   if(name==='game'){ Music.play('bgm'); layoutGame(); }
+  if(name==='bye'){ layoutBye(); }
+}
+function openExitConfirm(from){
+  G.exitFrom=from||'title';
+  closeAllOv();
+  var el=$('ovExit'); if(el) el.classList.add('on');
+}
+function confirmExit(){
+  try{ saveGame(); }catch(e){}
+  G.playing=false;
+  closeAllOv();
+  if(Music && Music.stop) Music.stop();
+  var closed=false;
+  try{ window.close(); closed=!!window.closed; }catch(e){ closed=false; }
+  setTimeout(function(){
+    if(closed || window.closed) return;
+    showScr('bye');
+  }, 220);
+}
+function cancelExit(){
+  closeAllOv();
+  if(G.exitFrom==='pause' && G.playing) openOv('ovPause');
 }
 function closeAllOv(){
   document.querySelectorAll('.ov').forEach(function(o){ o.classList.remove('on'); });
@@ -953,6 +1002,11 @@ function wire(){
   $('tgSfx').onclick=function(){ Sfx.set(!Sfx.on); Sfx.unlock(); syncMusicBtns(); };
   $('tFs').onclick=toggleFs; $('gFs').onclick=toggleFs;
   $('tLang').onclick=cycleLang; $('gLang').onclick=cycleLang;
+  $('tQuit').onclick=function(){ openExitConfirm('title'); };
+  $('pQuit').onclick=function(){ openExitConfirm('pause'); };
+  $('xYes').onclick=function(){ confirmExit(); };
+  $('xNo').onclick=function(){ cancelExit(); };
+  $('bByeAgain').onclick=function(){ showScr('title'); };
   ['pointerdown','touchend','click','keydown'].forEach(function(ev){
     document.addEventListener(ev, function(){ Music.unlock(); Sfx.unlock(); }, {capture:true, passive:true});
   });
@@ -993,6 +1047,7 @@ function syncHudH(){
 function layoutGame(){
   syncViewport(); setUiScale(); placeLand(); syncHudH();
   if(G.screen==='title'){ sizeCapy('capyTitle'); drawCapyOn('capyTitle',1,false); drawTitleFx(); }
+  else if(G.screen==='bye'){ layoutBye(); }
   else {
     sizeBoard();
     sizeCapy('capyG');
@@ -1036,6 +1091,7 @@ window.__mb={
   T:T, get G(){return G;}, get LANG(){return LANG;},
   newGame:newGame, resumeGame:resumeGame, gameOver:gameOver, doContinue:doContinue,
   placePiece:placePiece, fillTray:fillTray, layout:layout, showScr:showScr,
+  openExitConfirm:openExitConfirm, confirmExit:confirmExit,
   setBoard:function(b){ G.board=b; G.dirty=true; },
   setTray:function(t){ G.tray=t; drawTray(); },
   setScore:function(n){ G.score=G.shown=n; G.level=lvFrom(n)[0]; updateHud(); },
