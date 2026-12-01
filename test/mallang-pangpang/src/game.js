@@ -511,6 +511,7 @@ function syncViewport(){
   var root=document.documentElement;
   root.style.setProperty('--app-h', v.H+'px');
   root.style.setProperty('--app-top', v.top+'px');
+  if(document.body){ document.body.style.height=v.H+'px'; }
 }
 function setUiScale(){
   var v=viewSize(), W=v.W, H=v.H, land=W>H, s;
@@ -578,10 +579,11 @@ function bind(){
   cv.addEventListener('pointerup', onUp);
   cv.addEventListener('pointercancel', function(){ ptr=null; });
   document.addEventListener('pointerdown', function(){ Music.unlock(); }, {passive:true});
-  window.addEventListener('resize', function(){ clearTimeout(orient._t); orient._t=setTimeout(orient, 80); });
+  window.addEventListener('resize', function(){ syncViewport(); clearTimeout(orient._t); orient._t=setTimeout(orient, 80); });
+  window.addEventListener('orientationchange', function(){ syncViewport(); clearTimeout(orient._t); orient._t=setTimeout(orient, 80); });
   if(window.visualViewport){
-    visualViewport.addEventListener('resize', function(){ clearTimeout(orient._t); orient._t=setTimeout(orient, 40); });
-    visualViewport.addEventListener('scroll', function(){ clearTimeout(orient._vv); orient._vv=setTimeout(syncViewport, 20); });
+    visualViewport.addEventListener('resize', function(){ syncViewport(); clearTimeout(orient._t); orient._t=setTimeout(orient, 40); });
+    visualViewport.addEventListener('scroll', function(){ syncViewport(); });
   }
   setInterval(function(){
     if(G.screen!=='game'||G.mood) return;
