@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fde7ef">
+<title>말랑 블록</title>
+<style>
+@font-face{font-family:MMF;src:url(fonts/mm-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2010-2027,U+00D7}
+@font-face{font-family:MMK;src:url(fonts/mm-ko.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7A3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;word-break:keep-all}
+html,body{margin:0;padding:0;width:100%;height:100%;height:100dvh;height:var(--app-h,100dvh);overflow:hidden;
+  font-family:MMF,MMK,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink);background:#1a1210}
+:root{--ui:1;--topui:1;--mrow-s:1;--tray-boost:0px;--vgap:8px;--vw:100vw;--vh:100dvh;--minv:min(100vw,100dvh);--app-h:100dvh;--app-top:0px;--ink:#5b4636;--bgc:#fde7ef;--acc:#ff8fab;--c1:#ffeef4;--c2:#f6e3d3}
+#stage{position:fixed;top:var(--app-top,0px);left:0;width:100%;height:var(--app-h,100dvh);max-height:var(--app-h,100dvh);overflow:hidden;
+  background:radial-gradient(130% 75% at 50% 0%,var(--c1) 0%,var(--bgc) 55%,var(--c2) 100%);color:var(--ink);display:flex;flex-direction:column}
+#stage:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:0;
+  background-image:radial-gradient(rgba(255,255,255,.95) 2.2px,transparent 2.8px),radial-gradient(rgba(255,255,255,.6) 1.6px,transparent 2.2px);
+  background-size:34px 34px,34px 34px;background-position:0 0,17px 17px}
+.scr{position:absolute;inset:0;display:none;flex-direction:column;z-index:1;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.scr.on{display:flex}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 6px;flex:none;position:relative;z-index:6;min-height:56px}
+.pills{display:flex;gap:8px;align-items:center;flex:none}
+.pill{background:linear-gradient(#fff,#fff3f6);border:3px solid var(--ink);border-radius:20px;padding:4px 12px 4px 8px;font-weight:800;font-size:18px;
+  display:flex;gap:6px;align-items:center;box-shadow:inset 0 2px 0 #fff,0 3px 0 var(--ink);white-space:nowrap;min-height:40px}
+.pill .cb{width:26px;height:26px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 36% 30%,#fffbe0 0 14%,#ffe27a 34%,#f5b63a 75%,#d88f1e);
+  border:2.5px solid var(--ink);box-shadow:inset 0 0 0 2px rgba(255,240,180,.85)}
+.ib{width:44px;height:44px;flex:none;border-radius:50%;border:3px solid var(--ink);font-size:20px;font-weight:800;
+  background:linear-gradient(#f2f4ff,#d4dbff 55%,#bcc7ff);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.75),0 3px 0 var(--ink);
+  padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
+.ib.pause{background:linear-gradient(#fff6c9,#ffd968 55%,#ffbe3d)}
+.ib.off{opacity:.45}
+.ib.lang{width:auto;min-width:44px;padding:0 10px;border-radius:22px;font-size:18px;font-weight:900}
+.top-actions{display:flex;gap:8px;align-items:center;flex:none}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i .f{fill:currentColor;stroke:none}
+button{font-family:inherit;color:var(--ink);cursor:pointer;border:0;background:none}
+#fxTitle{position:absolute;inset:0;z-index:1;pointer-events:none}
+
+.tmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;z-index:2;min-height:0;padding:4px 16px 16px;text-align:center}
+.hero{position:relative;width:min(520px,78vw);height:min(28vh,260px);flex:none;display:flex;align-items:center;justify-content:center}
+.burst{position:absolute;inset:8% 10%;background:radial-gradient(circle at 50% 50%,rgba(255,248,200,.95) 0%,rgba(255,230,160,0) 70%);pointer-events:none}
+#capyTitle{width:100%;height:100%;position:relative;z-index:1;display:block}
+.logo{position:relative;margin:0;padding:6px 20px 14px;font-size:clamp(40px,10vw,96px);font-weight:900;line-height:1.08;letter-spacing:1px;color:var(--ink);
+  -webkit-text-stroke:8px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink),0 12px 14px rgba(91,70,54,.28);white-space:nowrap;overflow:visible}
+.logo:before,.logo:after{content:attr(data-x);position:absolute;left:0;right:0;top:0;padding:6px 20px 14px;-webkit-text-stroke:0;text-shadow:none;color:transparent;-webkit-background-clip:text;background-clip:text;pointer-events:none}
+.logo:before{background-image:linear-gradient(#ffd6e1 8%,#ff9bb8 48%,#ff6f97 92%)}
+.logo:after{background-image:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,0) 42%)}
+.tg{font-size:clamp(14px,2.6vw,24px);font-weight:800;background:rgba(255,255,255,.7);border-radius:16px;padding:6px 16px;display:inline-block;border:2.5px solid rgba(91,70,54,.22);margin:2px 0 10px}
+.daily{font-size:clamp(13px,2.2vw,18px);font-weight:800;background:linear-gradient(#fff,#fff6f8);border:3px solid var(--ink);border-radius:20px;padding:6px 14px;margin:0 0 12px;box-shadow:0 3px 0 var(--ink)}
+.bestline{font-weight:800;font-size:clamp(13px,2.2vw,18px);opacity:.85;margin:0 0 8px}
+.actions{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:4px}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:min(560px,86vw);padding:14px 16px;border:4px solid var(--ink);border-radius:32px;font-size:clamp(22px,5vw,40px);font-weight:900;color:var(--ink);
+  background:linear-gradient(#fff6c9,#ffd968 52%,#ffbe3d);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.75),0 5px 0 var(--ink);position:relative;overflow:hidden}
+.big:active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.75),0 2px 0 var(--ink)}
+.trow{display:flex;gap:12px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.tile{position:relative;width:min(200px,40vw);height:min(80px,12vh);border:3px solid var(--ink);border-radius:24px;background:linear-gradient(#fff,#fff4f7);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.75),0 4px 0 var(--ink);font-weight:800;font-size:clamp(14px,2.4vw,22px);display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:8px 10px}
+.tile svg.i{font-size:22px;width:40px;height:40px;padding:7px;border-radius:50%;border:2.5px solid var(--ink)}
+.tile.b svg.i{background:linear-gradient(#e8ecff,#b9c5ff)}
+.tile.g svg.i{background:linear-gradient(#ddfbe6,#93e3ad)}
+#bResume{display:none;background:linear-gradient(#e8ffe8,#9be3b0 55%,#6fd08e);margin-bottom:8px}
+#bResume.on{display:flex}
+
+#gLv{background:linear-gradient(#ffc4d3,#ff94b0 60%,#ff7c9e);color:#fff;-webkit-text-stroke:1.2px var(--ink);paint-order:stroke fill;
+  font-size:clamp(13px, calc(20px * var(--topui)), 36px);padding:clamp(2px, calc(4px * var(--topui)), 8px) clamp(8px, calc(14px * var(--topui)), 22px);min-width:clamp(72px, calc(108px * var(--topui)), 200px);justify-content:center}
+#scr-game .top{padding:clamp(4px, calc(8px * var(--topui)), 16px) clamp(6px, calc(12px * var(--topui)), 20px) clamp(2px, calc(4px * var(--topui)), 10px);min-height:clamp(36px, calc(52px * var(--topui)), 120px);gap:clamp(4px, calc(6px * var(--topui)), 12px)}
+#scr-game .pill{font-size:clamp(13px, calc(20px * var(--topui)), 40px);min-height:clamp(28px, calc(42px * var(--topui)), 104px);padding:clamp(2px, calc(3px * var(--topui)), 8px) clamp(6px, calc(10px * var(--topui)), 16px) clamp(2px, calc(3px * var(--topui)), 8px) clamp(4px, calc(7px * var(--topui)), 12px);border-width:clamp(2px, calc(3px * var(--topui)), 5px);border-radius:clamp(14px, calc(20px * var(--topui)), 32px)}
+#scr-game .pill .cb{width:clamp(16px, calc(24px * var(--topui)), 40px);height:clamp(16px, calc(24px * var(--topui)), 40px)}
+#scr-game .ib{width:clamp(28px, calc(42px * var(--topui)), 104px);height:clamp(28px, calc(42px * var(--topui)), 104px);font-size:clamp(13px, calc(18px * var(--topui)), 32px);border-width:clamp(2px, calc(3px * var(--topui)), 5px)}
+#scr-game .ib.lang{width:auto;min-width:clamp(28px, calc(42px * var(--topui)), 104px);padding:0 clamp(6px, calc(9px * var(--topui)), 16px);border-radius:clamp(14px, calc(22px * var(--topui)), 36px);font-size:clamp(13px, calc(18px * var(--topui)), 32px)}
+#scr-game .top-actions,#scr-game .pills{gap:calc(6px * var(--topui))}
+.game-body{flex:1;display:flex;flex-direction:column;min-height:0;position:relative;z-index:2}
+.side{display:none}
+body.land .side{display:flex}
+.mrow{display:flex;align-items:flex-end;justify-content:flex-start;gap:clamp(4px, calc(8px * var(--ui) * var(--mrow-s)), 18px);padding:0 clamp(6px, calc(16px * var(--ui)), 28px);flex:none;min-height:0;position:relative;z-index:3;max-width:100%}
+#capyG{width:clamp(76px, calc(140px * var(--ui) * var(--mrow-s)), calc(var(--minv) * 0.40));height:auto;aspect-ratio:140/112;display:block;flex:none}
+.bub{background:linear-gradient(#fff,#fff6f8);border:clamp(2px, calc(3px * var(--ui) * var(--mrow-s)), 5px) solid var(--ink);border-radius:clamp(10px, calc(18px * var(--ui) * var(--mrow-s)), 24px);padding:clamp(4px, calc(8px * var(--ui) * var(--mrow-s)), 14px) clamp(6px, calc(12px * var(--ui) * var(--mrow-s)), 18px);font-size:clamp(14px, calc(18px * var(--ui) * var(--mrow-s)), 28px);font-weight:800;line-height:1.3;
+  box-shadow:inset 0 2px 0 #fff,0 clamp(2px, calc(3px * var(--ui) * var(--mrow-s)), 6px) 0 var(--ink);max-width:min(42%, 8.6em);min-width:0;flex:0 1 auto;width:max-content;position:relative;margin-bottom:clamp(4px, calc(10px * var(--ui) * var(--mrow-s)), 16px)}
+.bub:before{content:"";position:absolute;left:clamp(-8px, calc(-10px * var(--ui) * var(--mrow-s)), -6px);bottom:clamp(8px, calc(14px * var(--ui) * var(--mrow-s)), 20px);width:clamp(8px, calc(13px * var(--ui) * var(--mrow-s)), 18px);height:clamp(8px, calc(13px * var(--ui) * var(--mrow-s)), 18px);background:inherit;border-left:clamp(2px, calc(3px * var(--ui) * var(--mrow-s)), 5px) solid var(--ink);border-bottom:clamp(2px, calc(3px * var(--ui) * var(--mrow-s)), 5px) solid var(--ink);transform:rotate(45deg)}
+.scorebox{margin-left:auto;margin-bottom:clamp(3px, calc(6px * var(--ui) * var(--mrow-s)), 12px);background:linear-gradient(#fff,#fff6f8);border:clamp(2px, calc(3.2px * var(--ui) * var(--mrow-s)), 5px) solid var(--ink);border-radius:clamp(10px, calc(18px * var(--ui) * var(--mrow-s)), 24px);
+  padding:clamp(4px, calc(6px * var(--ui) * var(--mrow-s)), 12px) clamp(6px, calc(12px * var(--ui) * var(--mrow-s)), 18px) clamp(5px, calc(8px * var(--ui) * var(--mrow-s)), 14px);box-shadow:inset 0 2px 0 #fff,0 clamp(2px, calc(3px * var(--ui) * var(--mrow-s)), 6px) 0 var(--ink);text-align:center;min-width:clamp(84px, calc(130px * var(--ui) * var(--mrow-s)), 46%);flex:0 1 auto}
+.scorebox .lab{font-size:clamp(9px, calc(12px * var(--ui) * var(--mrow-s)), 16px);font-weight:800;opacity:.7}
+.scorebox .num{font-size:clamp(18px, calc(30px * var(--ui) * var(--mrow-s)), 44px);font-weight:900;line-height:1.1}
+.scorebox .bar{margin-top:clamp(3px, calc(5px * var(--ui) * var(--mrow-s)), 8px);height:clamp(6px, calc(9px * var(--ui) * var(--mrow-s)), 12px);border-radius:99px;border:clamp(1.6px, calc(2.2px * var(--ui) * var(--mrow-s)), 3px) solid var(--ink);background:#fff;overflow:hidden}
+.scorebox .bar>i{display:block;height:100%;width:0;background:linear-gradient(#ffc4d3,#ff7c9e);border-radius:99px}
+.scorebox .best{font-size:calc(11px * var(--ui));font-weight:800;opacity:.75;margin-top:3px}
+
+.play-cluster{flex:1;display:flex;flex-direction:column;min-height:0;width:100%;justify-content:center;align-items:stretch;gap:var(--vgap, 8px)}
+.board-wrap{flex:0 1 auto;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;min-height:0;padding:4px 10px;width:100%}
+#board,#fxBoard,#dragCv{display:block}
+#board{background:linear-gradient(#fffaf4,#f6e4d4);border:calc(4px * var(--ui)) solid var(--ink);border-radius:calc(26px * var(--ui));
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.8),0 calc(5px * var(--ui)) 0 var(--ink);touch-action:none}
+#fxBoard{position:absolute;left:0;top:0;pointer-events:none}
+#dragCv{position:fixed;left:0;top:0;pointer-events:none;z-index:9}
+
+.tray{display:flex;justify-content:center;align-items:stretch;gap:clamp(6px, calc(10px * var(--ui)), 22px);
+  padding:calc(6px * var(--ui)) calc(14px * var(--ui)) calc(env(safe-area-inset-bottom,0px) + 10px + (8px * var(--ui)));
+  flex:none;position:relative;z-index:3}
+body.short .tray{padding-top:calc(4px * var(--ui));padding-bottom:calc(env(safe-area-inset-bottom,0px) + 4px)}
+.slot{flex:1;max-width:calc(260px * var(--ui));min-height:clamp(72px, calc(108px * var(--ui) + var(--tray-boost, 0px)), 42vh);background:linear-gradient(#fff,#fff4f0);
+  border:calc(3.2px * var(--ui)) solid var(--ink);border-radius:calc(20px * var(--ui));
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.8),0 calc(3px * var(--ui)) 0 var(--ink);position:relative;overflow:hidden;touch-action:none}
+.slot.dim{opacity:.38}
+.slot canvas{width:100%;height:100%;display:block;pointer-events:none}
+
+.combo{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-6deg);z-index:5;pointer-events:none;text-align:center;display:none;
+  background:rgba(255,252,245,.9);border:calc(4px * var(--ui)) solid var(--ink);border-radius:calc(20px * var(--ui));
+  padding:calc(8px * var(--ui)) calc(16px * var(--ui)) calc(10px * var(--ui));box-shadow:0 calc(5px * var(--ui)) 0 var(--ink)}
+.combo.on{display:block}
+.combo b{display:block;font-size:calc(48px * var(--ui));font-weight:900;line-height:1;color:#ff7ca8;
+  -webkit-text-stroke:calc(6px * var(--ui)) var(--ink);paint-order:stroke fill;
+  text-shadow:0 calc(4px * var(--ui)) 0 var(--ink)}
+.combo small{display:block;margin-top:2px;font-size:calc(20px * var(--ui));font-weight:900;color:#fff;
+  -webkit-text-stroke:calc(3.5px * var(--ui)) var(--ink);paint-order:stroke fill;text-shadow:0 3px 0 var(--ink)}
+
+.float{position:absolute;z-index:7;pointer-events:none;font-weight:900;color:#fff;
+  -webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 3px 0 var(--ink);white-space:nowrap}
+#tip{position:absolute;left:50%;transform:translateX(-50%);z-index:6;background:linear-gradient(#fff,#fff6f8);border:3px solid var(--ink);border-radius:18px;
+  padding:8px 14px;font-weight:800;font-size:calc(16px * var(--ui));max-width:86%;text-align:center;box-shadow:0 3px 0 var(--ink);display:none}
+#tip.on{display:block}
+
+.ov{position:absolute;left:0;right:0;bottom:0;top:calc(52px * var(--topui) + env(safe-area-inset-top,0px));
+  background:radial-gradient(ellipse at 50% 40%,rgba(255,236,244,.28),rgba(70,40,40,.48));
+  display:none;align-items:center;justify-content:center;z-index:8;padding:16px}
+.ov.on{display:flex}
+#scr-game.has-ov #mrow{visibility:hidden}
+#scr-game.has-ov .tray{opacity:.35;pointer-events:none}
+.card{width:min(calc(320px * var(--ui)), 92%);max-height:96%;overflow:auto;background:linear-gradient(#fff,#fff6f8);border:4px solid var(--ink);border-radius:36px;
+  box-shadow:0 8px 0 var(--ink),0 18px 36px rgba(91,70,54,.28);padding:20px 24px 24px;display:flex;flex-direction:column;align-items:center;position:relative;text-align:center}
+.ribbon{background:linear-gradient(#ffc4d3,#ff8fab 60%,#ff6f97);color:#fff;-webkit-text-stroke:1.4px var(--ink);paint-order:stroke fill;text-shadow:0 3px 0 var(--ink);
+  font-size:clamp(22px,5vw,calc(36px * var(--ui)));font-weight:900;border:3.5px solid var(--ink);border-radius:20px;padding:6px 24px;margin-top:-40px;box-shadow:0 4px 0 var(--ink)}
+#capyO,#capyHow{width:min(calc(220px * var(--ui)),56vw);height:min(calc(150px * var(--ui)),22vh);display:block;margin-top:4px}
+.rate{font-size:clamp(16px,3.4vw,24px);font-weight:800;margin:4px 0 8px}
+.stats{display:flex;gap:10px;width:100%;margin:6px 0 8px}
+.stats>div{flex:1;background:linear-gradient(#fff,#fff4f7);border:3px solid var(--ink);border-radius:16px;padding:8px 6px;box-shadow:0 3px 0 var(--ink)}
+.stats small{display:block;font-size:clamp(11px,2vw,15px);font-weight:800;opacity:.7}
+.stats b{display:block;font-size:clamp(20px,4vw,30px);font-weight:900;margin-top:2px}
+.wcoins{font-size:clamp(18px,3.5vw,24px);font-weight:900;margin:6px 0 12px;display:flex;align-items:center;justify-content:center;gap:6px}
+.wcoins .cb{width:28px;height:28px;border-radius:50%;display:inline-block;
+  background:radial-gradient(circle at 36% 30%,#fffbe0 0 14%,#ffe27a 34%,#f5b63a 75%,#d88f1e);border:2.5px solid var(--ink)}
+.card .big{width:100%;font-size:clamp(20px,4vw,32px);padding:12px}
+.brow{display:flex;gap:12px;margin-top:12px;justify-content:center;width:100%}
+.ghost{flex:1;border:3px solid var(--ink);border-radius:22px;padding:10px 8px;font-weight:800;font-size:clamp(14px,3vw,18px);
+  background:linear-gradient(#fff,#eef1ff);box-shadow:inset 0 3px 0 rgba(255,255,255,.75),0 3px 0 var(--ink)}
+.ghost.hide{display:none}
+.burst2{position:absolute;top:40px;left:50%;width:70%;height:160px;transform:translateX(-50%);background:radial-gradient(circle at 50% 50%,rgba(255,248,200,.95) 0%,rgba(255,230,160,0) 70%);pointer-events:none}
+.howto{text-align:left;width:100%;font-weight:700;font-size:clamp(14px,3vw,18px);line-height:1.45;padding:0;margin:8px 0 12px}
+.howto li{margin:6px 0}
+.srow{display:flex;justify-content:space-between;align-items:center;width:100%;margin:8px 0;gap:10px;font-size:clamp(16px,3.2vw,20px);font-weight:800}
+.tgbtn{min-width:84px;padding:8px 12px;border-radius:18px;border:3px solid var(--ink);background:#eee;color:#555;font-weight:800;font-size:15px;font-family:inherit}
+.tgbtn.on{background:linear-gradient(#ddfbe6,#93e3ad);color:var(--ink)}
+.adbox{font-size:clamp(16px,3.2vw,22px);font-weight:800;margin:8px 0}
+.adbox .cnt{font-size:clamp(40px,10vw,72px);font-weight:900;margin:8px 0}
+.adnote{font-size:12px;opacity:.65;font-weight:700;margin-top:6px}
+
+body.cols .game-body,body.land .game-body{flex-direction:row;align-items:stretch;justify-content:stretch;padding:0 10px 8px;min-height:0;gap:12px}
+body.cols .play-cluster,body.land .play-cluster{display:none}
+body.cols .board-wrap,body.land .board-wrap{flex:1 1 auto;height:auto;padding:4px 4px;min-width:0;align-items:center;justify-content:center;max-width:none}
+body.cols .side,body.land .side{display:flex;width:var(--side-w, 32%);flex:0 0 var(--side-w, 32%);flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;min-height:0;padding:0 4px;gap:calc(8px * var(--ui))}
+body.cols .mrow,body.land .mrow{flex-direction:column;align-items:center;justify-content:flex-start;min-height:0;padding:2px 4px 0;width:100%;flex:none}
+body.cols .bub,body.land .bub{max-width:90%;width:auto;margin:2px 0 4px;font-size:clamp(14px, calc(16px * var(--ui) * var(--mrow-s)), 22px)}
+body.cols .bub:before,body.land .bub:before{left:50%;bottom:auto;top:calc(-8px * var(--ui));transform:translateX(-50%) rotate(45deg);border:0;border-top:calc(3px * var(--ui)) solid var(--ink);border-left:calc(3px * var(--ui)) solid var(--ink)}
+body.cols .scorebox,body.land .scorebox{margin:6px auto 8px;min-width:min(100%, 200px);width:min(100%, 240px);padding:10px 14px 12px}
+body.cols .scorebox .lab,body.land .scorebox .lab{font-size:14px}
+body.cols .scorebox .num,body.land .scorebox .num{font-size:36px}
+body.cols .scorebox .best,body.land .scorebox .best{font-size:14px;margin-top:4px}
+body.cols .scorebox .bar,body.land .scorebox .bar{margin-top:6px;height:10px}
+body.cols .bub,body.land .bub{padding:6px 12px}
+body.cols .slot,body.land .slot{min-height:72px}
+body.cols .tray,body.land .tray{flex-direction:column;flex:1;min-height:0;width:100%;padding:2px 4px calc(env(safe-area-inset-bottom,0px) + 4px);gap:calc(8px * var(--ui));justify-content:space-evenly}
+body.cols .slot,body.land .slot{max-width:min(100%, 300px);width:100%;min-height:88px;height:auto;flex:1;margin-inline:auto}
+body.cols #capyG,body.land #capyG{width:var(--capy-w, clamp(76px, calc(140px * var(--ui) * var(--mrow-s)), 90%));height:auto;aspect-ratio:140/112;max-height:none}
+body.cols .ov,body.land .ov{top:calc(52px * var(--topui) + env(safe-area-inset-top,0px))}
+
+@media (max-height:700px){
+  .hero{height:min(22vh,180px)}
+  #capyO{width:min(200px,42vw);height:min(120px,16vh)}
+  .card{padding:14px 16px 16px;border-radius:28px}
+  .ribbon{margin-top:-32px;font-size:clamp(18px,4.6vw,28px)}
+}
+body.short .scorebox .best{margin-top:1px}
+
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="fxTitle"></canvas>
+
+<section id="scr-title" class="scr on">
+  <div class="top">
+    <div class="pills">
+      <div class="pill"><span class="cb"></span><span class="coin">0</span></div>
+    </div>
+    <div class="top-actions">
+      <button class="ib" id="tMus" aria-label="음악"><i data-ic="music"></i></button>
+      <button class="ib" id="tFs" aria-label="전체 화면"><i data-ic="full"></i></button>
+      <button class="ib lang" id="tLang" aria-label="언어">한</button>
+    </div>
+  </div>
+  <div class="tmain">
+    <div class="hero">
+      <div class="burst"></div>
+      <canvas id="capyTitle" width="620" height="460"></canvas>
+    </div>
+    <h1 class="logo" id="logo" data-x="말랑 블록">말랑 블록</h1>
+    <div class="tg" id="tagline">블록을 놓고, 줄을 터뜨리세요!</div>
+    <div class="bestline" id="tBest"></div>
+    <div class="daily" id="tDaily"></div>
+    <div class="actions">
+      <button class="big" id="bResume"><i data-ic="play"></i><span id="lbResume">이어서 하기</span></button>
+      <button class="big" id="bPlay"><i data-ic="play"></i><span id="lbPlay">플레이</span></button>
+      <div class="trow">
+        <button class="tile b" id="bHow"><i data-ic="bulb"></i><span id="lbHow">게임 방법</span></button>
+        <button class="tile g" id="bSet"><i data-ic="gear"></i><span id="lbSet">설정</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="scr-game" class="scr">
+  <div class="top" id="gameTop">
+    <div class="pills">
+      <button class="ib pause" id="gPause" aria-label="일시정지"><i data-ic="pause"></i></button>
+      <div class="pill" id="gLv">레벨 1</div>
+    </div>
+    <div class="top-actions">
+      <div class="pill"><span class="cb"></span><span class="coin">0</span></div>
+      <button class="ib" id="gMus" aria-label="음악"><i data-ic="music"></i></button>
+      <button class="ib" id="gFs" aria-label="전체 화면"><i data-ic="full"></i></button>
+      <button class="ib lang" id="gLang" aria-label="언어">한</button>
+    </div>
+  </div>
+  <div class="game-body">
+    <div class="mrow" id="mrow">
+      <canvas id="capyG" width="240" height="190"></canvas>
+      <div class="bub" id="say">이 줄을 채우면 터져요!</div>
+      <div class="scorebox">
+        <div class="lab" id="lbScore">점수</div>
+        <div class="num" id="scoreN">0</div>
+        <div class="bar"><i id="lvBar"></i></div>
+        <div class="best" id="gBest">최고  0</div>
+      </div>
+    </div>
+    <div class="play-cluster" id="playCluster">
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="board" width="800" height="800"></canvas>
+      <canvas id="fxBoard" width="800" height="800"></canvas>
+      <div class="combo" id="comboEl"><b id="comboTxt">콤보 x3!</b><small id="comboSub"></small></div>
+      <div id="tip"></div>
+    </div>
+    </div>
+    <div class="side" id="side">
+      <div class="tray" id="tray">
+        <div class="slot" data-i="0"><canvas id="slot0" width="280" height="200"></canvas></div>
+        <div class="slot" data-i="1"><canvas id="slot1" width="280" height="200"></canvas></div>
+        <div class="slot" data-i="2"><canvas id="slot2" width="280" height="200"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <canvas id="dragCv"></canvas>
+
+  <div class="ov" id="ovOver">
+    <div class="card">
+      <div class="ribbon" id="ovTitle">아쉬워요</div>
+      <div class="burst2"></div>
+      <canvas id="capyO" width="420" height="300"></canvas>
+      <div class="rate" id="ovRate">놓을 자리가 없어요</div>
+      <div class="stats">
+        <div><small id="lbSc">점수</small><b id="ovScore">0</b></div>
+        <div><small id="lbBest">최고</small><b id="ovBest">0</b></div>
+        <div><small id="lbLv">레벨</small><b id="ovLv">1</b></div>
+      </div>
+      <div class="wcoins"><span class="cb"></span><span id="ovCoins">+0</span></div>
+      <button class="big" id="bAgain"><i data-ic="restart"></i><span id="lbAgain">다시 하기</span></button>
+      <div class="brow">
+        <button class="ghost" id="bCont"><span id="lbCont">이어하기</span></button>
+        <button class="ghost" id="bHome"><span id="lbHome">처음으로</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ov" id="ovPause">
+    <div class="card">
+      <div class="ribbon" id="pTitle">일시정지</div>
+      <button class="big" id="pResume" style="margin-top:16px"><i data-ic="play"></i><span id="lbPResume">계속</span></button>
+      <div class="brow">
+        <button class="ghost" id="pRestart"><span id="lbPRestart">다시 시작</span></button>
+        <button class="ghost" id="pHome"><span id="lbPHome">처음으로</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ov" id="ovHow">
+    <div class="card">
+      <div class="ribbon" id="hTitle">게임 방법</div>
+      <canvas id="capyHow" width="320" height="220"></canvas>
+      <ol class="howto" id="howList"></ol>
+      <button class="big" id="hOk"><span id="lbHOk">닫기</span></button>
+    </div>
+  </div>
+
+  <div class="ov" id="ovSet">
+    <div class="card">
+      <div class="ribbon" id="sTitle">설정</div>
+      <div class="srow"><span id="lbSMus">음악</span><button class="tgbtn" id="tgMus"></button></div>
+      <div class="srow"><span id="lbSSfx">효과음</span><button class="tgbtn" id="tgSfx"></button></div>
+      <div class="brow" style="margin-top:16px"><button class="big" id="sOk"><span id="lbSOk">닫기</span></button></div>
+    </div>
+  </div>
+
+  <div class="ov" id="ovAd">
+    <div class="card">
+      <div class="ribbon" id="adTitle">테스트 광고</div>
+      <div class="adbox">
+        <div id="adMsg">보상형 광고 자리 (시제품)</div>
+        <div class="cnt" id="adCnt">3</div>
+      </div>
+      <div class="adnote">AdMob test · ca-app-pub-3940256099942544/5224354917</div>
+    </div>
+  </div>
+
+  <div class="ov" id="ovConfirm">
+    <div class="card">
+      <div class="ribbon" id="cTitle">다시 시작할까요?</div>
+      <div class="brow" style="margin-top:16px">
+        <button class="big" id="cYes" style="width:auto;padding:12px 28px"><span id="lbYes">네</span></button>
+        <button class="ghost" id="cNo"><span id="lbNo">아니요</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<script src="src/mascot.js"></script>
+<script src="src/jelly.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/wallet.js"></script>
+<script src="src/music.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
