@@ -326,7 +326,7 @@ function drawMini(c, typ, x, y, s, special){
 }
 
 // ---- 인식성 샘플 변형 A(색 칸) / B(큰 아이콘). 기본값은 지금 그림. ----
-var BLOCK_STYLE = 'A';
+var BLOCK_STYLE = 'C';
 var INK_BOLD = 'rgba(28,12,4,.96)';
 var BLOCKS_BOLD = {
   guk:    {name:'귤',   hi:'#FFD080', mid:'#FF5500', lo:'#C32800', tile:'#FFD4A8', rim:'#E89650'},
@@ -338,12 +338,13 @@ var BLOCKS_BOLD = {
 };
 function setBlockStyle(st){
   st=String(st||'current');
-  if(st==='a') st='A';
-  if(st==='b') st='B';
-  BLOCK_STYLE=(st==='A'||st==='B')?st:'current';
+  if(st==='a'||st==='b'||st==='c'||st==='d') st=st.toUpperCase();
+  BLOCK_STYLE=(st==='A'||st==='B'||st==='C'||st==='D')?st:'current';
+  if(typeof applyBoardChrome==='function') applyBoardChrome();
 }
 function getBlockStyle(){ return BLOCK_STYLE; }
 function isBoldStyle(){ return BLOCK_STYLE==='A'||BLOCK_STYLE==='B'; }
+function isPopStyle(){ return BLOCK_STYLE==='C'||BLOCK_STYLE==='D'; }
 function boldPal(typ){ return BLOCKS_BOLD[typ]||BLOCKS_BOLD.guk; }
 
 function pathShapeBold(c, typ, s){
@@ -629,10 +630,18 @@ function drawBlockBold(c,x,y,s,cell){
 var drawBlockCurrent=drawBlock;
 var drawMiniCurrent=drawMini;
 drawBlock=function(c,x,y,s,cell){
+  if(isPopStyle()) return drawBlockPop(c,x,y,s,cell||{});
   if(isBoldStyle()) return drawBlockBold(c,x,y,s,cell||{});
   return drawBlockCurrent(c,x,y,s,cell);
 };
 drawMini=function(c,typ,x,y,s,special){
+  if(isPopStyle()){
+    c.save(); c.translate(x,y);
+    if(special==='bomb') drawBomb(c,s);
+    else { drawIconPop(c, typ, s); if(special) drawStripes(c, typ, s, special); }
+    c.restore();
+    return;
+  }
   if(isBoldStyle()){
     c.save(); c.translate(x,y);
     if(special==='bomb') drawBomb(c,s);
@@ -643,4 +652,270 @@ drawMini=function(c,typ,x,y,s,special){
   return drawMiniCurrent(c,typ,x,y,s,special);
 };
 
-if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape, setBlockStyle, getBlockStyle, BLOCKS_BOLD};
+var drawIceCurrent=drawIce;
+var drawSleepyCurrent=drawSleepy;
+drawIce=function(c,typ,s){
+  if(isPopStyle()) return drawIcePop(c, typ, s);
+  if(isBoldStyle()) return drawIceBold(c, typ, s);
+  return drawIceCurrent(c, typ, s);
+};
+drawSleepy=function(c,s,typ,special){
+  if(isPopStyle()) return drawSleepyPop(c, typ, s, special);
+  if(isBoldStyle()) return drawSleepyBold(c, typ, s, special);
+  return drawSleepyCurrent(c, s);
+};
+
+
+// ---- 시안 C/D: 칸 사각형 배경 없이, 크고 채도 높은 아이콘만 (배포 전 샘플) ----
+var INK_POP = 'rgba(20,8,0,.96)';
+var BLOCKS_POP = {
+  guk:    {name:'귤',   hi:'#FF7A4A', mid:'#FF2200', lo:'#B00000'},
+  yuza:   {name:'유자', hi:'#FFF6A0', mid:'#FFE000', lo:'#D4A000'},
+  flower: {name:'꽃',   hi:'#FFF4FB', mid:'#FF8BE0', lo:'#FF58C8'},
+  jelly:  {name:'젤리', hi:'#E0B0FF', mid:'#9B20FF', lo:'#5A00B8'},
+  leaf:   {name:'잎',   hi:'#8CFF60', mid:'#00C020', lo:'#007818'},
+  berry:  {name:'베리', hi:'#7EC8FF', mid:'#0066FF', lo:'#0038C8'}
+};
+function popPal(typ){ return BLOCKS_POP[typ]||BLOCKS_POP.guk; }
+
+function applyBoardChrome(){
+  var el=typeof document!=='undefined' && document.getElementById('board');
+  if(!el) return;
+  if(BLOCK_STYLE==='D') el.style.background='linear-gradient(#6A5240,#4A362C)';
+  else if(BLOCK_STYLE==='C') el.style.background='linear-gradient(#FBF3E6,#F0DCC4)';
+  else el.style.background='';
+}
+
+function paintPlainBoard(c, cv, L, n){
+  var dark=BLOCK_STYLE==='D';
+  c.fillStyle=dark?'#5A4434':'#F4E4C4';
+  c.fillRect(0,0,cv.width,cv.height);
+  // 아주 흐린 칸 선만
+  c.strokeStyle=dark?'rgba(255,236,210,.14)':'rgba(120,80,40,.13)';
+  c.lineWidth=Math.max(1, L.cell*0.02);
+  var r, col, x, y;
+  for(r=0;r<n;r++) for(col=0;col<n;col++){
+    x=L.pad+col*(L.cell+L.gap); y=L.pad+r*(L.cell+L.gap);
+    c.strokeRect(x+0.5, y+0.5, L.cell-1, L.cell-1);
+  }
+}
+
+function pathShapePop(c, typ, s){
+  var k=s*0.45;
+  if(typ==='guk'){
+    // 빨간 사과
+    c.beginPath();
+    c.moveTo(0,-k*0.58);
+    c.bezierCurveTo(k*0.18,-k*0.98, k*1.08,-k*0.5, k*0.94,k*0.16);
+    c.bezierCurveTo(k*0.82,k*0.88, -k*0.82,k*0.88, -k*0.94,k*0.16);
+    c.bezierCurveTo(-k*1.08,-k*0.5, -k*0.18,-k*0.98, 0,-k*0.58);
+    c.closePath();
+  } else if(typ==='yuza'){
+    // 노란 별
+    var i, a, a2, outer=s*0.48, inn=s*0.20;
+    c.beginPath();
+    for(i=0;i<5;i++){
+      a=-Math.PI/2+i*Math.PI*2/5;
+      a2=a+Math.PI/5;
+      if(i===0) c.moveTo(Math.cos(a)*outer, Math.sin(a)*outer);
+      else c.lineTo(Math.cos(a)*outer, Math.sin(a)*outer);
+      c.lineTo(Math.cos(a2)*inn, Math.sin(a2)*inn);
+    }
+    c.closePath();
+  } else if(typ==='flower'){
+    var tip=s*0.48, inn=s*0.18, n=5, i, a, aL, aR, mid, w, px, py, mx, my, tx, ty, lx, ly, rx, ry;
+    c.beginPath();
+    for(i=0;i<n;i++){
+      a=-Math.PI/2+i*Math.PI*2/n;
+      aL=a-Math.PI/n; aR=a+Math.PI/n;
+      tx=Math.cos(a)*tip; ty=Math.sin(a)*tip;
+      lx=Math.cos(aL)*inn; ly=Math.sin(aL)*inn;
+      rx=Math.cos(aR)*inn; ry=Math.sin(aR)*inn;
+      mid=s*0.32; mx=Math.cos(a)*mid; my=Math.sin(a)*mid;
+      w=s*0.28; px=Math.cos(a+Math.PI/2)*w; py=Math.sin(a+Math.PI/2)*w;
+      if(i===0) c.moveTo(lx,ly); else c.lineTo(lx,ly);
+      c.quadraticCurveTo(mx+px*0.9, my+py*0.9, tx, ty);
+      c.quadraticCurveTo(mx-px*0.9, my-py*0.9, rx, ry);
+    }
+    c.closePath();
+  } else if(typ==='jelly'){
+    // 보라 보석 (육각 다이아)
+    c.beginPath();
+    c.moveTo(0,-k);
+    c.lineTo(k*0.74,-k*0.22);
+    c.lineTo(k*0.74,k*0.28);
+    c.lineTo(0,k);
+    c.lineTo(-k*0.74,k*0.28);
+    c.lineTo(-k*0.74,-k*0.22);
+    c.closePath();
+  } else if(typ==='leaf'){
+    var a=-0.58, k2=s*0.48;
+    var tip=rotPt(0,-k2,a), base=rotPt(0,k2*0.80,a);
+    var r1=rotPt(k2*1.08,-k2*0.12,a), r2=rotPt(k2*0.88,k2*0.48,a);
+    var l1=rotPt(-k2*0.58,-k2*0.18,a), l2=rotPt(-k2*0.50,k2*0.42,a);
+    c.beginPath();
+    c.moveTo(tip[0],tip[1]);
+    c.bezierCurveTo(r1[0],r1[1], r2[0],r2[1], base[0],base[1]);
+    c.bezierCurveTo(l2[0],l2[1], l1[0],l1[1], tip[0],tip[1]);
+    c.closePath();
+  } else if(typ==='berry'){
+    var k2=s*0.48;
+    c.beginPath();
+    c.moveTo(0,-k2);
+    c.bezierCurveTo(k2*0.12,-k2*0.52, k2*0.98,-k2*0.02, k2*0.86,k2*0.34);
+    c.bezierCurveTo(k2*0.68,k2*0.94, -k2*0.68,k2*0.94, -k2*0.86,k2*0.34);
+    c.bezierCurveTo(-k2*0.98,-k2*0.02, -k2*0.12,-k2*0.52, 0,-k2);
+    c.closePath();
+  } else {
+    c.beginPath(); c.arc(0,0,k,0,7); c.closePath();
+  }
+}
+
+function drawIconPop(c, typ, s){
+  if(!typ) return;
+  var b=popPal(typ);
+  pathShapePop(c, typ, s);
+  var g=RG2(c,-s*0.16,-s*0.20,s*0.72,[0,b.hi,0.42,b.mid,1,b.lo]);
+  c.fillStyle=g; c.fill();
+  pathShapePop(c, typ, s);
+  c.strokeStyle=INK_POP;
+  c.lineWidth=Math.max(3.8, typ==='flower'?s*0.075:s*0.10);
+  c.lineJoin='round'; c.lineCap='round';
+  c.stroke();
+  // 꽃은 테두리가 잎을 가리지 않게 분홍을 한 번 더 채움
+  if(typ==='flower'){
+    pathShapePop(c, typ, s);
+    c.fillStyle=g; c.fill();
+  }
+  // highlight
+  c.save();
+  pathShapePop(c, typ, s); c.clip();
+  c.globalAlpha=0.75;
+  if(typ==='yuza'){
+    c.fillStyle='rgba(255,255,255,.75)';
+    c.beginPath(); c.arc(0,-s*0.06,s*0.10,0,7); c.fill();
+  } else if(typ==='jelly'){
+    c.fillStyle='rgba(255,255,255,.8)';
+    c.beginPath(); c.moveTo(-s*0.12,-s*0.32); c.lineTo(s*0.08,-s*0.38); c.lineTo(s*0.02,-s*0.12); c.closePath(); c.fill();
+  } else if(typ==='flower'){
+    c.fillStyle='rgba(255,255,255,.55)';
+    c.beginPath(); c.arc(0,-s*0.22,s*0.10,0,7); c.fill();
+  } else if(typ==='berry'){
+    c.fillStyle='rgba(255,255,255,.8)';
+    E2(c,-s*0.10,-s*0.02,s*0.10,s*0.16,-0.3); c.fill();
+  } else if(typ==='leaf'){
+    c.rotate(-0.58);
+    c.fillStyle='rgba(255,255,255,.7)';
+    E2(c,-s*0.08,-s*0.08,s*0.10,s*0.16,0); c.fill();
+  } else {
+    c.fillStyle='rgba(255,255,255,.8)';
+    E2(c,-s*0.12,-s*0.12,s*0.14,s*0.10,-0.4); c.fill();
+  }
+  c.restore();
+  // details
+  if(typ==='guk'){
+    c.save();
+    c.strokeStyle=INK_POP; c.fillStyle='#2EAA22';
+    c.lineWidth=Math.max(1.8,s*0.045); c.lineCap='round';
+    c.beginPath(); c.moveTo(0,-s*0.42); c.lineTo(0,-s*0.62); c.stroke();
+    c.beginPath();
+    c.moveTo(0,-s*0.54); c.quadraticCurveTo(s*0.18,-s*0.70, s*0.22,-s*0.50);
+    c.quadraticCurveTo(s*0.10,-s*0.48, 0,-s*0.54);
+    c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  } else if(typ==='flower'){
+    c.fillStyle='#FFE45A'; c.strokeStyle=INK_POP; c.lineWidth=Math.max(1.8,s*0.045);
+    c.beginPath(); c.arc(0,0,s*0.13,0,7); c.fill(); c.stroke();
+  } else if(typ==='leaf'){
+    c.save();
+    c.rotate(-0.58);
+    c.strokeStyle=INK_POP; c.globalAlpha=0.55;
+    c.lineWidth=Math.max(2,s*0.05); c.lineCap='round';
+    c.beginPath(); c.moveTo(0,-s*0.40); c.lineTo(0,s*0.38); c.stroke();
+    c.globalAlpha=1;
+    c.lineWidth=Math.max(2.2,s*0.055);
+    c.beginPath(); c.moveTo(0,s*0.38); c.lineTo(0,s*0.52); c.stroke();
+    c.restore();
+  } else if(typ==='jelly'){
+    c.strokeStyle='rgba(255,255,255,.45)';
+    c.lineWidth=Math.max(1.4,s*0.03);
+    c.beginPath(); c.moveTo(0,-s*0.45); c.lineTo(0,s*0.45); c.stroke();
+    c.beginPath(); c.moveTo(-s*0.33,-s*0.18); c.lineTo(s*0.33,-s*0.18); c.stroke();
+  } else if(typ==='berry'){
+    c.fillStyle='rgba(255,255,255,.9)';
+    c.beginPath(); c.arc(-s*0.10,-s*0.02,s*0.07,0,7); c.fill();
+  }
+}
+
+function drawIcePop(c, typ, s){
+  // 서리를 아주 얇게 — 색이 탁해지지 않게 채우기는 하지 않음
+  c.save();
+  if(typ){
+    pathShapePop(c, typ, s);
+  } else {
+    c.beginPath(); c.arc(0,0,s*0.46,0,7);
+  }
+  c.strokeStyle='rgba(255,255,255,.92)';
+  c.lineWidth=Math.max(2.2,s*0.055);
+  c.stroke();
+  if(typ) pathShapePop(c, typ, s);
+  else { c.beginPath(); c.arc(0,0,s*0.46,0,7); }
+  c.strokeStyle='rgba(80,160,220,.45)';
+  c.lineWidth=Math.max(1.2,s*0.03);
+  c.stroke();
+  // 가장자리 반짝이 두 개만
+  [[-0.30,-0.22,0.055],[0.26,0.20,0.045]].forEach(function(d){
+    c.save();
+    c.translate(d[0]*s,d[1]*s);
+    c.rotate(0.6);
+    c.fillStyle='rgba(255,255,255,0.9)';
+    c.beginPath();
+    c.moveTo(0,-d[2]*s); c.lineTo(d[2]*s*0.28,0); c.lineTo(0,d[2]*s); c.lineTo(-d[2]*s*0.28,0);
+    c.closePath(); c.fill();
+    c.restore();
+  });
+  c.restore();
+}
+
+function drawSleepyPop(c, typ, s, special){
+  if(typ){
+    drawIconPop(c, typ, s*0.92);
+    if(special==='h'||special==='v') drawStripes(c, typ, s*0.92, special);
+    c.save();
+    c.translate(0, s*0.10);
+    c.scale(0.68, 0.68);
+    drawSleepyBody(c, s);
+    c.restore();
+  } else {
+    drawSleepyBody(c, s);
+  }
+}
+
+function drawBlockPop(c,x,y,s,cell){
+  c.save();
+  c.translate(x,y);
+  c.rotate(cell.rot||0);
+  var typ=cell.t;
+  if(cell.sleepy){
+    drawSleepyPop(c, typ, s, cell.special);
+    if(cell.ice) drawIcePop(c, typ, s);
+  } else if(cell.special==='bomb'){
+    drawBomb(c, s);
+    if(cell.ice) drawIcePop(c, typ, s);
+  } else {
+    drawIconPop(c, typ, s);
+    if(cell.special==='h'||cell.special==='v') drawStripes(c, typ, s, cell.special);
+    if(cell.ice) drawIcePop(c, typ, s);
+  }
+  if(cell.sel){
+    c.strokeStyle='rgba(255,230,80,.95)';
+    c.lineWidth=Math.max(3,s*0.07);
+    c.setLineDash([s*0.12,s*0.08]);
+    if(cell.sleepy||cell.special==='bomb'){ c.beginPath(); c.arc(0,0,s*0.52,0,7); c.stroke(); }
+    else { pathShapePop(c, typ, s*1.08); c.stroke(); }
+    c.setLineDash([]);
+  }
+  c.restore();
+}
+
+if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape, setBlockStyle, getBlockStyle, BLOCKS_BOLD, BLOCKS_POP, paintPlainBoard, applyBoardChrome};

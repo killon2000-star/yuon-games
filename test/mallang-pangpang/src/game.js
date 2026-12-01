@@ -119,13 +119,18 @@ function drawBoardCanvas(){
   var cv=$('board'); if(!cv) return;
   var c=cv.getContext('2d'), L=G.layout, n=8, r, col;
   c.clearRect(0,0,cv.width,cv.height);
-  c.fillStyle='rgba(91,70,54,.06)';
-  var styA=(typeof getBlockStyle==='function' && getBlockStyle()==='A');
-  for(r=0;r<n;r++) for(col=0;col<n;col++){
-    if(styA && G.st && G.st.board && G.st.board[r] && G.st.board[r][col]) continue;
-    var x=L.pad+col*(L.cell+L.gap), y=L.pad+r*(L.cell+L.gap);
-    var rr=L.cell*0.28;
-    c.beginPath(); c.moveTo(x+rr,y); c.arcTo(x+L.cell,y,x+L.cell,y+L.cell,rr); c.arcTo(x+L.cell,y+L.cell,x,y+L.cell,rr); c.arcTo(x,y+L.cell,x,y,rr); c.arcTo(x,y,x+L.cell,y,rr); c.fill();
+  var sty=(typeof getBlockStyle==='function')?getBlockStyle():'current';
+  if((sty==='C'||sty==='D') && typeof paintPlainBoard==='function'){
+    paintPlainBoard(c, cv, L, n);
+  } else {
+    c.fillStyle='rgba(91,70,54,.06)';
+    var styA=sty==='A';
+    for(r=0;r<n;r++) for(col=0;col<n;col++){
+      if(styA && G.st && G.st.board && G.st.board[r] && G.st.board[r][col]) continue;
+      var x=L.pad+col*(L.cell+L.gap), y=L.pad+r*(L.cell+L.gap);
+      var rr=L.cell*0.28;
+      c.beginPath(); c.moveTo(x+rr,y); c.arcTo(x+L.cell,y,x+L.cell,y+L.cell,rr); c.arcTo(x+L.cell,y+L.cell,x,y+L.cell,rr); c.arcTo(x,y+L.cell,x,y,rr); c.arcTo(x,y,x+L.cell,y,rr); c.fill();
+    }
   }
   // hint
   if(G.hintCells){
@@ -141,7 +146,7 @@ function drawBoardCanvas(){
     c.save(); c.globalAlpha=sp.alpha;
     var sel=G.sel && G.sel[0]===sp.r && G.sel[1]===sp.c;
     var sty=(typeof getBlockStyle==='function')?getBlockStyle():'current';
-    var bsc=(sty==='A'||sty==='B')?1:0.96;
+    var bsc=(sty==='A'||sty==='B'||sty==='C'||sty==='D')?1:0.96;
     drawBlock(c, sp.x, sp.y, L.cell*bsc*sp.scale, Object.assign({}, sp.cell, {sel:sel}));
     c.restore();
   });
@@ -185,7 +190,7 @@ function drawGoals(){
     var name='', lab=(g.max-g.n)+'/'+g.max;
     if(g.kind==='collect'){ name={guk:'귤',yuza:'유자',flower:'꽃',jelly:'젤리',leaf:'잎',berry:'베리'}[g.t]||g.t; drawMini(ctx,g.t,52,54,84); lab=(g.max-g.n)+'/'+g.max; }
     else if(g.kind==='ice'){ name='얼음'; drawMini(ctx,'yuza',52,54,84); ctx.save(); ctx.translate(52,54); drawIce(ctx,'yuza',84); ctx.restore(); }
-    else { name='깨우기'; drawMini(ctx,'berry',52,54,84); ctx.save(); ctx.translate(52,54); drawSleepy(ctx,72); ctx.restore(); }
+    else { name='깨우기'; ctx.save(); ctx.translate(52,54); drawSleepy(ctx,84); ctx.restore(); }
     var now=g.max-g.n;
     d.innerHTML='';
     d.appendChild(cv);
@@ -837,6 +842,7 @@ function hookApi(){
 
 function boot(){
   loadSave();
+  if(typeof applyBoardChrome==='function') applyBoardChrome();
   if(typeof Music!=='undefined'){ /* already loaded */ }
   bind();
   document.querySelectorAll('.coin').forEach(function(el){ el.textContent=coins().toLocaleString('ko-KR'); });
