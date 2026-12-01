@@ -4,7 +4,7 @@ var HANDCRAFTED = 50;
 var LEVELS = [
   { id:1, name:'첫 톡', colorCount:4, moves:25,
     goals:[{kind:'collect', t:'guk', n:12}] },
-  { id:2, name:'유자 바구니', colorCount:5, moves:24,
+  { id:2, name:'별 바구니', colorCount:5, moves:24,
     goals:[{kind:'collect', t:'yuza', n:15}] },
   { id:3, name:'꽃과 잎', colorCount:6, moves:26,
     goals:[{kind:'collect', t:'flower', n:12},{kind:'collect', t:'leaf', n:12}] },
@@ -37,7 +37,7 @@ var LEVELS = [
     goals:[{kind:'collect', t:'yuza', n:12},{kind:'collect', t:'guk', n:8}] },
   { id:12, name:'잎새 모으기', colorCount:6, moves:26,
     goals:[{kind:'collect', t:'leaf', n:16}] },
-  { id:13, name:'젤리 상자', colorCount:6, moves:26,
+  { id:13, name:'보석 상자', colorCount:6, moves:26,
     goals:[{kind:'collect', t:'jelly', n:14},{kind:'collect', t:'flower', n:10}] },
   { id:14, name:'얇은 성애', colorCount:6, moves:26,
     ice:[[0,0],[0,7],[3,3],[3,4],[7,0],[7,7]],

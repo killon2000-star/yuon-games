@@ -188,8 +188,8 @@ function drawGoals(){
     var cv=document.createElement('canvas'); cv.width=104; cv.height=104;
     var ctx=cv.getContext('2d');
     var name='', lab=(g.max-g.n)+'/'+g.max;
-    if(g.kind==='collect'){ name={guk:'귤',yuza:'유자',flower:'꽃',jelly:'젤리',leaf:'잎',berry:'베리'}[g.t]||g.t; drawMini(ctx,g.t,52,54,84); lab=(g.max-g.n)+'/'+g.max; }
-    else if(g.kind==='ice'){ name='얼음'; drawMini(ctx,'yuza',52,54,84); ctx.save(); ctx.translate(52,54); drawIce(ctx,'yuza',84); ctx.restore(); }
+    if(g.kind==='collect'){ name=(typeof typeName==='function'?typeName(g.t):g.t); drawMini(ctx,g.t,52,54,84); lab=(g.max-g.n)+'/'+g.max; }
+    else if(g.kind==='ice'){ name='얼음'; ctx.save(); ctx.translate(52,54); if(typeof drawIceBadge==='function') drawIceBadge(ctx,84); else { drawMini(ctx,'yuza',0,0,84); drawIce(ctx,'yuza',84); } ctx.restore(); }
     else { name='깨우기'; ctx.save(); ctx.translate(52,54); drawSleepy(ctx,84); ctx.restore(); }
     var now=g.max-g.n;
     d.innerHTML='';

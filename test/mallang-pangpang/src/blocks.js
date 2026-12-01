@@ -1,19 +1,21 @@
 // 말랑 팡팡 — 채도 높은 블록. 색과 실루엣으로 바로 구별.
-// 귤=주황 원, 유자=노란 레몬, 꽃=분홍 꽃, 젤리=보라 네모, 잎=초록 잎, 베리=파란 물방울.
+// 사과, 별, 꽃, 보석, 잎, 물방울.
 var INK = 'rgba(60,32,16,.92)';
 function rr2(c,x,y,w,h,r){r=Math.max(0.1,r);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function E2(c,x,y,rx,ry,a){c.beginPath();c.ellipse(x,y,rx,ry,a||0,0,7)}
 function RG2(c,x,y,r,st){var g=c.createRadialGradient(x,y,0,x,y,r);for(var i=0;i<st.length;i+=2)g.addColorStop(st[i],st[i+1]);return g}
 
 var BLOCKS = {
-  guk:    {name:'귤',   hi:'#FFC266', mid:'#FF6A00', lo:'#D44500', shape:'circle'},
-  yuza:   {name:'유자', hi:'#FFF066', mid:'#FFD000', lo:'#E0A000', shape:'lemon'},
+  guk:    {name:'사과',   hi:'#FFC266', mid:'#FF6A00', lo:'#D44500', shape:'circle'},
+  yuza:   {name:'별', hi:'#FFF066', mid:'#FFD000', lo:'#E0A000', shape:'lemon'},
   flower: {name:'꽃',   hi:'#FF9AC4', mid:'#FF2D7B', lo:'#C40054', shape:'flower'},
-  jelly:  {name:'젤리', hi:'#D29BFF', mid:'#9B2EFF', lo:'#6A00D0', shape:'square'},
+  jelly:  {name:'보석', hi:'#D29BFF', mid:'#9B2EFF', lo:'#6A00D0', shape:'square'},
   leaf:   {name:'잎',   hi:'#7CFF6E', mid:'#00C844', lo:'#008A28', shape:'leaf'},
-  berry:  {name:'베리', hi:'#7EC8FF', mid:'#157CFF', lo:'#0050D0', shape:'drop'}
+  berry:  {name:'물방울', hi:'#7EC8FF', mid:'#157CFF', lo:'#0050D0', shape:'drop'}
 };
 var BLOCK_ORDER = ['guk','yuza','flower','jelly','leaf','berry'];
+var TYPE_NAMES = {guk:'사과', yuza:'별', flower:'꽃', jelly:'보석', leaf:'잎', berry:'물방울'};
+function typeName(t){ return TYPE_NAMES[t]||t; }
 
 // 점을 각 a만큼 회전시켜 패스에 넣는다. pathShape는 변환을 남기지 않는다.
 function rotPt(x,y,a){return [x*Math.cos(a)-y*Math.sin(a), x*Math.sin(a)+y*Math.cos(a)]}
@@ -329,12 +331,12 @@ function drawMini(c, typ, x, y, s, special){
 var BLOCK_STYLE = 'C';
 var INK_BOLD = 'rgba(28,12,4,.96)';
 var BLOCKS_BOLD = {
-  guk:    {name:'귤',   hi:'#FFD080', mid:'#FF5500', lo:'#C32800', tile:'#FFD4A8', rim:'#E89650'},
-  yuza:   {name:'유자', hi:'#FFF8A0', mid:'#FFE200', lo:'#C99000', tile:'#FFF3A8', rim:'#E0C040'},
+  guk:    {name:'사과',   hi:'#FFD080', mid:'#FF5500', lo:'#C32800', tile:'#FFD4A8', rim:'#E89650'},
+  yuza:   {name:'별', hi:'#FFF8A0', mid:'#FFE200', lo:'#C99000', tile:'#FFF3A8', rim:'#E0C040'},
   flower: {name:'꽃',   hi:'#FFB3D0', mid:'#FF1478', lo:'#B8004A', tile:'#FFC8DC', rim:'#E878A0'},
-  jelly:  {name:'젤리', hi:'#E0B8FF', mid:'#8A10FF', lo:'#5600B4', tile:'#E0C8FF', rim:'#B080E0'},
+  jelly:  {name:'보석', hi:'#E0B8FF', mid:'#8A10FF', lo:'#5600B4', tile:'#E0C8FF', rim:'#B080E0'},
   leaf:   {name:'잎',   hi:'#A8FF90', mid:'#00B822', lo:'#007018', tile:'#C8F2B4', rim:'#62C060'},
-  berry:  {name:'베리', hi:'#A8D8FF', mid:'#005CFF', lo:'#0038B0', tile:'#C4DCFF', rim:'#5A90E0'}
+  berry:  {name:'물방울', hi:'#A8D8FF', mid:'#005CFF', lo:'#0038B0', tile:'#C4DCFF', rim:'#5A90E0'}
 };
 function setBlockStyle(st){
   st=String(st||'current');
@@ -669,12 +671,12 @@ drawSleepy=function(c,s,typ,special){
 // ---- 시안 C/D: 칸 사각형 배경 없이, 크고 채도 높은 아이콘만 (배포 전 샘플) ----
 var INK_POP = 'rgba(20,8,0,.96)';
 var BLOCKS_POP = {
-  guk:    {name:'귤',   hi:'#FF7A4A', mid:'#FF2200', lo:'#B00000'},
-  yuza:   {name:'유자', hi:'#FFF6A0', mid:'#FFE000', lo:'#D4A000'},
+  guk:    {name:'사과',   hi:'#FF7A4A', mid:'#FF2200', lo:'#B00000'},
+  yuza:   {name:'별', hi:'#FFF6A0', mid:'#FFE000', lo:'#D4A000'},
   flower: {name:'꽃',   hi:'#FFF4FB', mid:'#FF8BE0', lo:'#FF58C8'},
-  jelly:  {name:'젤리', hi:'#E0B0FF', mid:'#9B20FF', lo:'#5A00B8'},
+  jelly:  {name:'보석', hi:'#E0B0FF', mid:'#9B20FF', lo:'#5A00B8'},
   leaf:   {name:'잎',   hi:'#8CFF60', mid:'#00C020', lo:'#007818'},
-  berry:  {name:'베리', hi:'#7EC8FF', mid:'#0066FF', lo:'#0038C8'}
+  berry:  {name:'물방울', hi:'#7EC8FF', mid:'#0066FF', lo:'#0038C8'}
 };
 function popPal(typ){ return BLOCKS_POP[typ]||BLOCKS_POP.guk; }
 
@@ -918,4 +920,42 @@ function drawBlockPop(c,x,y,s,cell){
   c.restore();
 }
 
-if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape, setBlockStyle, getBlockStyle, BLOCKS_BOLD, BLOCKS_POP, paintPlainBoard, applyBoardChrome};
+
+function drawIceBadge(c, s){
+  // 목표 칸용 얼음 결정. 보라 보석과 다르게 옅은 청록.
+  c.save();
+  var k=s*0.44;
+  c.beginPath();
+  c.moveTo(0,-k*1.02);
+  c.lineTo(k*0.70,-k*0.22);
+  c.lineTo(k*0.52,k*0.42);
+  c.lineTo(0,k*0.98);
+  c.lineTo(-k*0.52,k*0.42);
+  c.lineTo(-k*0.70,-k*0.22);
+  c.closePath();
+  var g=RG2(c,-s*0.12,-s*0.22,s*0.72,[0,'#F6FCFF',0.4,'#B8EBFF',1,'#5AAED8']);
+  c.fillStyle=g; c.fill();
+  c.strokeStyle='rgba(20,70,110,.92)';
+  c.lineWidth=Math.max(3.2,s*0.08);
+  c.lineJoin='round'; c.lineCap='round';
+  c.stroke();
+  c.strokeStyle='rgba(255,255,255,.8)';
+  c.lineWidth=Math.max(1.5,s*0.03);
+  c.beginPath(); c.moveTo(0,-k*0.78); c.lineTo(0,k*0.72); c.stroke();
+  c.beginPath(); c.moveTo(-k*0.48,-k*0.14); c.lineTo(k*0.48,-k*0.14); c.stroke();
+  c.fillStyle='rgba(255,255,255,.95)';
+  c.beginPath();
+  c.moveTo(-k*0.14,-k*0.52); c.lineTo(k*0.10,-k*0.60); c.lineTo(k*0.02,-k*0.22);
+  c.closePath(); c.fill();
+  // 작은 반짝이
+  [[-0.28,0.22,0.055],[0.30,0.10,0.045]].forEach(function(d){
+    c.save(); c.translate(d[0]*s,d[1]*s); c.rotate(0.7);
+    c.beginPath();
+    c.moveTo(0,-d[2]*s); c.lineTo(d[2]*s*0.28,0); c.lineTo(0,d[2]*s); c.lineTo(-d[2]*s*0.28,0);
+    c.closePath(); c.fill();
+    c.restore();
+  });
+  c.restore();
+}
+
+if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape, setBlockStyle, getBlockStyle, BLOCKS_BOLD, BLOCKS_POP, paintPlainBoard, applyBoardChrome, TYPE_NAMES, typeName, drawIceBadge};
