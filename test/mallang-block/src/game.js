@@ -118,34 +118,65 @@ var G={
 };
 try{ var d=JSON.parse(lsGet('mblock_daily','null')); if(d) G.daily=d; }catch(e){}
 
+function pxVar(name){
+  var n=parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  return isFinite(n)?n:0;
+}
 function viewSize(){
   var vv=window.visualViewport;
-  return {W:Math.round((vv&&vv.width)?vv.width:innerWidth), H:Math.round((vv&&vv.height)?vv.height:innerHeight), top:Math.round((vv&&vv.offsetTop)?vv.offsetTop:0)};
+  return {
+    W:Math.round((vv&&vv.width)?vv.width:innerWidth),
+    H:Math.round((vv&&vv.height)?vv.height:innerHeight),
+    top:Math.round((vv&&vv.offsetTop)?vv.offsetTop:0),
+    left:Math.round((vv&&vv.offsetLeft)?vv.offsetLeft:0)
+  };
 }
 function syncViewport(){
-  var v=viewSize(), root=document.documentElement;
-  root.style.setProperty('--app-h', v.H+'px');
-  root.style.setProperty('--app-top', v.top+'px');
+  var v=viewSize(), root=document.documentElement, st=root.style;
+  st.setProperty('--app-h', v.H+'px');
+  st.setProperty('--app-w', v.W+'px');
+  st.setProperty('--app-top', v.top+'px');
+  st.setProperty('--app-left', v.left+'px');
+  st.setProperty('--vh', v.H+'px');
+  st.setProperty('--vw', v.W+'px');
+  st.setProperty('--minv', Math.min(v.W,v.H)+'px');
+  /* Only keep the portion of env(safe-area-*) that still falls INSIDE the visual
+     viewport, so Safari's URL/toolbar chrome is not counted twice. */
+  var sat=pxVar('--sat'), sab=pxVar('--sab'), sal=pxVar('--sal'), sar=pxVar('--sar');
+  var layoutH=Math.max(innerHeight||0, root.clientHeight||0, v.H+v.top);
+  var layoutW=Math.max(innerWidth||0, root.clientWidth||0, v.W+v.left);
+  var padT=Math.max(0, Math.round(sat-v.top));
+  var padB=Math.max(0, Math.round((v.top+v.H)-(layoutH-sab)));
+  var padL=Math.max(0, Math.round(sal-v.left));
+  var padR=Math.max(0, Math.round((v.left+v.W)-(layoutW-sar)));
+  st.setProperty('--pad-top', padT+'px');
+  st.setProperty('--pad-bot', padB+'px');
+  st.setProperty('--pad-left', padL+'px');
+  st.setProperty('--pad-right', padR+'px');
+  v.padT=padT; v.padB=padB; v.padL=padL; v.padR=padR;
+  v.uW=Math.max(120, v.W-padL-padR);
+  v.uH=Math.max(160, v.H-padT-padB);
+  return v;
 }
 function chromeH(s, mrowS, top0, mrow0, tray0, trayFixed){
   return top0*s + mrow0*s*mrowS + tray0*s + trayFixed;
 }
 function setUiScale(){
-  var v=viewSize(), W=v.W, H=v.H, land=W>H, s, mrowS=1, boost=0, vgap=8;
+  var v=syncViewport(), W=v.uW, H=v.uH, land=v.W>v.H, s, mrowS=1, boost=0, vgap=8;
   var root=document.documentElement;
-  root.style.setProperty('--vw', W+'px');
-  root.style.setProperty('--vh', H+'px');
-  root.style.setProperty('--minv', Math.min(W,H)+'px');
 
   /* HUD scale follows the shorter side, but on a normal phone it is the WIDTH,
-     matching iPhone 16. Never shrink HUD just because the phone is tall. */
+     matching iPhone 16. Never shrink HUD just because the phone is tall.
+     W/H here are the visual-viewport size minus leftover safe-area insets. */
   var sW=(W-16)/420;
   var sMinv=(Math.min(W,H)-16)/420;
   var aspect=land?W/H:H/W;
   var useCols=land || (W>=560 && H/W<1.50);
   var short=!useCols && H<600;
+  var compact=!useCols && H<=800;
   var tall=!useCols && H/W>=1.85;
   document.body.classList.toggle('short', short);
+  document.body.classList.toggle('compact', compact);
   document.body.classList.toggle('tall', tall);
   document.body.classList.toggle('cols', useCols);
   document.body.classList.toggle('land', land);
@@ -954,8 +985,13 @@ function sizeCapy(id){
   var w=Math.max(80, Math.round(r.width*dpr)), h=Math.max(60, Math.round(r.height*dpr));
   if(el.width!==w || el.height!==h){ el.width=w; el.height=h; }
 }
+function syncHudH(){
+  var scr=document.querySelector('.scr.on')||document.getElementById('scr-title');
+  var topEl=scr&&scr.querySelector('.top');
+  if(topEl) document.documentElement.style.setProperty('--game-top-h', Math.round(topEl.getBoundingClientRect().height)+'px');
+}
 function layoutGame(){
-  syncViewport(); setUiScale(); placeLand();
+  syncViewport(); setUiScale(); placeLand(); syncHudH();
   if(G.screen==='title'){ sizeCapy('capyTitle'); drawCapyOn('capyTitle',1,false); drawTitleFx(); }
   else {
     sizeBoard();
@@ -981,7 +1017,7 @@ addEventListener('resize', onResize);
 addEventListener('orientationchange', function(){ setTimeout(layout, 250); });
 if(window.visualViewport){
   visualViewport.addEventListener('resize', onResize);
-  visualViewport.addEventListener('scroll', function(){ syncViewport(); });
+  visualViewport.addEventListener('scroll', function(){ syncViewport(); syncHudH(); });
 }
 
 function ready(){
