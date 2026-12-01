@@ -325,4 +325,322 @@ function drawMini(c, typ, x, y, s, special){
   c.restore();
 }
 
-if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape};
+// ---- 인식성 샘플 변형 A(색 칸) / B(큰 아이콘). 기본값은 지금 그림. ----
+var BLOCK_STYLE = 'A';
+var INK_BOLD = 'rgba(28,12,4,.96)';
+var BLOCKS_BOLD = {
+  guk:    {name:'귤',   hi:'#FFD080', mid:'#FF5500', lo:'#C32800', tile:'#FFD4A8', rim:'#E89650'},
+  yuza:   {name:'유자', hi:'#FFF8A0', mid:'#FFE200', lo:'#C99000', tile:'#FFF3A8', rim:'#E0C040'},
+  flower: {name:'꽃',   hi:'#FFB3D0', mid:'#FF1478', lo:'#B8004A', tile:'#FFC8DC', rim:'#E878A0'},
+  jelly:  {name:'젤리', hi:'#E0B8FF', mid:'#8A10FF', lo:'#5600B4', tile:'#E0C8FF', rim:'#B080E0'},
+  leaf:   {name:'잎',   hi:'#A8FF90', mid:'#00B822', lo:'#007018', tile:'#C8F2B4', rim:'#62C060'},
+  berry:  {name:'베리', hi:'#A8D8FF', mid:'#005CFF', lo:'#0038B0', tile:'#C4DCFF', rim:'#5A90E0'}
+};
+function setBlockStyle(st){
+  st=String(st||'current');
+  if(st==='a') st='A';
+  if(st==='b') st='B';
+  BLOCK_STYLE=(st==='A'||st==='B')?st:'current';
+}
+function getBlockStyle(){ return BLOCK_STYLE; }
+function isBoldStyle(){ return BLOCK_STYLE==='A'||BLOCK_STYLE==='B'; }
+function boldPal(typ){ return BLOCKS_BOLD[typ]||BLOCKS_BOLD.guk; }
+
+function pathShapeBold(c, typ, s){
+  var k=s*0.46;
+  if(typ==='guk'){
+    c.beginPath(); c.arc(0,0,k,0,7); c.closePath();
+  } else if(typ==='yuza'){
+    var a=-0.74, L=s*0.50, W=s*0.30;
+    var t1=rotPt(0,-L,a), t2=rotPt(0,L,a);
+    var r1=rotPt(W,-L*0.12,a), r2=rotPt(W,L*0.12,a);
+    var l1=rotPt(-W,-L*0.12,a), l2=rotPt(-W,L*0.12,a);
+    c.beginPath();
+    c.moveTo(t1[0],t1[1]);
+    c.bezierCurveTo(r1[0],r1[1], r2[0],r2[1], t2[0],t2[1]);
+    c.bezierCurveTo(l2[0],l2[1], l1[0],l1[1], t1[0],t1[1]);
+    c.closePath();
+  } else if(typ==='flower'){
+    var tip=s*0.48, inn=s*0.15, n=5, i, a, aL, aR, mid, w, px, py, mx, my, tx, ty, lx, ly, rx, ry;
+    c.beginPath();
+    for(i=0;i<n;i++){
+      a=-Math.PI/2+i*Math.PI*2/n;
+      aL=a-Math.PI/n; aR=a+Math.PI/n;
+      tx=Math.cos(a)*tip; ty=Math.sin(a)*tip;
+      lx=Math.cos(aL)*inn; ly=Math.sin(aL)*inn;
+      rx=Math.cos(aR)*inn; ry=Math.sin(aR)*inn;
+      mid=s*0.30; mx=Math.cos(a)*mid; my=Math.sin(a)*mid;
+      w=s*0.20; px=Math.cos(a+Math.PI/2)*w; py=Math.sin(a+Math.PI/2)*w;
+      if(i===0) c.moveTo(lx,ly); else c.lineTo(lx,ly);
+      c.quadraticCurveTo(mx+px*0.9, my+py*0.9, tx, ty);
+      c.quadraticCurveTo(mx-px*0.9, my-py*0.9, rx, ry);
+    }
+    c.closePath();
+  } else if(typ==='jelly'){
+    var w=s*0.90;
+    rr2(c,-w/2,-w/2,w,w,s*0.14);
+  } else if(typ==='leaf'){
+    var a=-0.58, k2=s*0.48;
+    var tip=rotPt(0,-k2,a), base=rotPt(0,k2*0.80,a);
+    var r1=rotPt(k2*1.08,-k2*0.12,a), r2=rotPt(k2*0.88,k2*0.48,a);
+    var l1=rotPt(-k2*0.58,-k2*0.18,a), l2=rotPt(-k2*0.50,k2*0.42,a);
+    c.beginPath();
+    c.moveTo(tip[0],tip[1]);
+    c.bezierCurveTo(r1[0],r1[1], r2[0],r2[1], base[0],base[1]);
+    c.bezierCurveTo(l2[0],l2[1], l1[0],l1[1], tip[0],tip[1]);
+    c.closePath();
+  } else if(typ==='berry'){
+    var k2=s*0.48;
+    c.beginPath();
+    c.moveTo(0,-k2);
+    c.bezierCurveTo(k2*0.12,-k2*0.52, k2*0.98,-k2*0.02, k2*0.86,k2*0.34);
+    c.bezierCurveTo(k2*0.68,k2*0.94, -k2*0.68,k2*0.94, -k2*0.86,k2*0.34);
+    c.bezierCurveTo(-k2*0.98,-k2*0.02, -k2*0.12,-k2*0.52, 0,-k2);
+    c.closePath();
+  } else {
+    c.beginPath(); c.arc(0,0,k,0,7); c.closePath();
+  }
+}
+
+function drawTypeTile(c, typ, s){
+  var b=boldPal(typ), w=s*0.92, rad=s*0.26;
+  rr2(c,-w/2,-w/2,w,w,rad);
+  c.fillStyle=b.tile;
+  c.fill();
+  c.save();
+  rr2(c,-w/2,-w/2,w,w,rad);
+  c.clip();
+  var g=c.createLinearGradient(0,-w/2,0,w*0.05);
+  g.addColorStop(0,'rgba(255,255,255,.42)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=g;
+  c.fillRect(-w/2,-w/2,w,w*0.55);
+  c.restore();
+  rr2(c,-w/2,-w/2,w,w,rad);
+  c.strokeStyle=b.rim||'rgba(80,48,28,.4)';
+  c.lineWidth=Math.max(1.6,s*0.04);
+  c.lineJoin='round';
+  c.stroke();
+}
+
+function strokeShapeBold(c, typ, s){
+  pathShapeBold(c, typ, s);
+  c.strokeStyle=INK_BOLD;
+  c.lineWidth=Math.max(3.4,s*0.09);
+  c.lineJoin='round'; c.lineCap='round';
+  c.stroke();
+}
+
+function drawIconBold(c, typ, s){
+  if(!typ) return;
+  var b=boldPal(typ);
+  pathShapeBold(c, typ, s);
+  var g=RG2(c,-s*0.16,-s*0.20,s*0.72,[0,b.hi,0.45,b.mid,1,b.lo]);
+  c.fillStyle=g; c.fill();
+  strokeShapeBold(c, typ, s);
+  // highlight
+  c.save();
+  pathShapeBold(c, typ, s); c.clip();
+  c.globalAlpha=0.72;
+  if(typ==='jelly'){
+    rr2(c,-s*0.28,-s*0.32,s*0.34,s*0.20,s*0.08);
+    c.fillStyle='rgba(255,255,255,.85)'; c.fill();
+  } else if(typ==='yuza'){
+    c.rotate(-0.74);
+    E2(c,0,-s*0.16,s*0.10,s*0.22,0);
+    c.fillStyle='rgba(255,255,255,.8)'; c.fill();
+  } else if(typ==='berry'){
+    E2(c,-s*0.10,-s*0.02,s*0.10,s*0.16,-0.3);
+    c.fillStyle='rgba(255,255,255,.8)'; c.fill();
+  } else if(typ==='leaf'){
+    c.rotate(-0.58);
+    E2(c,-s*0.08,-s*0.08,s*0.10,s*0.16,0);
+    c.fillStyle='rgba(255,255,255,.7)'; c.fill();
+  } else if(typ==='flower'){
+    E2(c,-s*0.04,-s*0.22,s*0.10,s*0.08,0);
+    c.fillStyle='rgba(255,255,255,.7)'; c.fill();
+  } else {
+    E2(c,-s*0.12,-s*0.16,s*0.16,s*0.11,-0.4);
+    c.fillStyle='rgba(255,255,255,.8)'; c.fill();
+  }
+  c.restore();
+  // type details
+  if(typ==='guk'){
+    c.save();
+    c.fillStyle='#2EAA22'; c.strokeStyle=INK_BOLD; c.lineWidth=Math.max(1.4,s*0.035);
+    c.beginPath();
+    c.moveTo(-s*0.04,-s*0.46); c.quadraticCurveTo(-s*0.22,-s*0.62, -s*0.02,-s*0.70);
+    c.quadraticCurveTo(s*0.16,-s*0.58, s*0.04,-s*0.46);
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle='rgba(90,30,0,.28)';
+    [[-0.12,-0.04,0.05],[0.14,0.08,0.045],[0.02,0.20,0.04],[-0.16,0.16,0.035]].forEach(function(d){
+      c.beginPath(); c.arc(d[0]*s,d[1]*s,d[2]*s,0,7); c.fill();
+    });
+    c.restore();
+  } else if(typ==='yuza'){
+    c.save();
+    c.rotate(-0.74);
+    c.strokeStyle='rgba(160,90,0,.35)'; c.lineWidth=Math.max(1,s*0.03);
+    c.beginPath(); c.moveTo(0,-s*0.36); c.lineTo(0,s*0.36); c.stroke();
+    c.restore();
+    // small leaf at the tip
+    c.save();
+    var tip=rotPt(0,-s*0.50,-0.74);
+    c.translate(tip[0],tip[1]);
+    c.rotate(-1.15);
+    c.fillStyle='#2EAA22'; c.strokeStyle=INK_BOLD; c.lineWidth=Math.max(1.3,s*0.032);
+    c.beginPath();
+    c.moveTo(0,0); c.quadraticCurveTo(s*0.10,-s*0.10, s*0.02,-s*0.22);
+    c.quadraticCurveTo(-s*0.08,-s*0.10, 0,0);
+    c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  } else if(typ==='flower'){
+    c.fillStyle='#FFE45A'; c.strokeStyle=INK_BOLD; c.lineWidth=Math.max(1.6,s*0.04);
+    c.beginPath(); c.arc(0,0,s*0.13,0,7); c.fill(); c.stroke();
+  } else if(typ==='leaf'){
+    c.save();
+    c.rotate(-0.58);
+    c.strokeStyle=INK_BOLD; c.globalAlpha=0.55;
+    c.lineWidth=Math.max(1.8,s*0.045); c.lineCap='round';
+    c.beginPath(); c.moveTo(0,-s*0.40); c.lineTo(0,s*0.38); c.stroke();
+    c.lineWidth=Math.max(1.2,s*0.03);
+    c.beginPath(); c.moveTo(0,-s*0.08); c.quadraticCurveTo(s*0.22,0.02*s, s*0.32,s*0.16); c.stroke();
+    c.beginPath(); c.moveTo(0,s*0.04); c.quadraticCurveTo(-s*0.14,s*0.10, -s*0.20,s*0.18); c.stroke();
+    c.globalAlpha=1;
+    // stem sticks out
+    c.strokeStyle=INK_BOLD; c.lineWidth=Math.max(2.2,s*0.055);
+    c.beginPath(); c.moveTo(0,s*0.38); c.lineTo(0,s*0.52); c.stroke();
+    c.restore();
+  } else if(typ==='berry'){
+    c.fillStyle='rgba(255,255,255,.85)';
+    c.beginPath(); c.arc(-s*0.10,-s*0.02,s*0.07,0,7); c.fill();
+  }
+}
+
+function drawIceBold(c, typ, s){
+  if(!typ){
+    c.save();
+    c.beginPath(); c.arc(0,0,s*0.46,0,7);
+    c.fillStyle='rgba(210,240,255,0.28)'; c.fill();
+    c.strokeStyle='rgba(70,140,200,0.65)'; c.lineWidth=Math.max(2,s*0.05); c.stroke();
+    c.restore();
+    return;
+  }
+  c.save();
+  pathShapeBold(c, typ, s);
+  c.fillStyle='rgba(230,248,255,0.22)';
+  c.fill();
+  pathShapeBold(c, typ, s);
+  c.strokeStyle='rgba(255,255,255,0.9)';
+  c.lineWidth=Math.max(2.2,s*0.05);
+  c.stroke();
+  pathShapeBold(c, typ, s);
+  c.strokeStyle='rgba(50,130,190,0.6)';
+  c.lineWidth=Math.max(1.8,s*0.04);
+  c.stroke();
+  // frost sparkles — do not cover the silhouette
+  var spark=[[-0.28,-0.22,0.06],[0.26,-0.14,0.05],[0.18,0.24,0.045],[-0.22,0.20,0.04]];
+  spark.forEach(function(d){
+    c.save();
+    c.translate(d[0]*s,d[1]*s);
+    c.rotate(0.6);
+    c.fillStyle='rgba(255,255,255,0.85)';
+    c.beginPath();
+    c.moveTo(0,-d[2]*s); c.lineTo(d[2]*s*0.28,0); c.lineTo(0,d[2]*s); c.lineTo(-d[2]*s*0.28,0);
+    c.closePath(); c.fill();
+    c.restore();
+  });
+  c.restore();
+}
+
+function drawSleepyBody(c, s){
+  c.fillStyle='#8B5A2A';
+  E2(c,0,s*0.08,s*0.36,s*0.30,0); c.fill();
+  E2(c,-s*0.22,-s*0.16,s*0.13,s*0.12,0); c.fill();
+  E2(c,s*0.22,-s*0.16,s*0.13,s*0.12,0); c.fill();
+  c.fillStyle='#C4A882';
+  E2(c,0,s*0.14,s*0.22,s*0.18,0); c.fill();
+  c.fillStyle='#5A3A1A';
+  E2(c,-s*0.12,s*0.02,s*0.06,s*0.04,0.2); c.fill();
+  E2(c,s*0.12,s*0.02,s*0.06,s*0.04,-0.2); c.fill();
+  c.strokeStyle='#5A3A1A'; c.lineWidth=Math.max(1.2,s*0.03);
+  c.beginPath(); c.arc(0,s*0.16,s*0.07,0.15,Math.PI-0.15); c.stroke();
+  c.fillStyle='#3A2412';
+  c.font='bold '+Math.round(s*0.22)+'px Jua, sans-serif';
+  c.textAlign='center'; c.textBaseline='middle';
+  c.fillText('z', s*0.32, -s*0.32);
+  c.fillText('z', s*0.44, -s*0.48);
+}
+
+function drawSleepyBold(c, typ, s, special){
+  if(typ){
+    if(BLOCK_STYLE==='A') drawTypeTile(c, typ, s);
+    drawIconBold(c, typ, s*0.92);
+    if(special==='h'||special==='v') drawStripes(c, typ, s*0.92, special);
+    c.save();
+    c.translate(0, s*0.10);
+    c.scale(0.68, 0.68);
+    drawSleepyBody(c, s);
+    c.restore();
+  } else {
+    if(BLOCK_STYLE==='A'){
+      var w=s*0.92, rad=s*0.26;
+      rr2(c,-w/2,-w/2,w,w,rad);
+      c.fillStyle='#F3E6CC';
+      c.fill();
+      c.strokeStyle='rgba(180,140,90,.45)';
+      c.lineWidth=Math.max(1.6,s*0.04);
+      c.lineJoin='round';
+      c.stroke();
+    }
+    drawSleepyBody(c, s);
+  }
+}
+
+function drawBlockBold(c,x,y,s,cell){
+  c.save();
+  c.translate(x,y);
+  c.rotate(cell.rot||0);
+  var typ=cell.t;
+  if(cell.sleepy){
+    drawSleepyBold(c, typ, s, cell.special);
+    if(cell.ice) drawIceBold(c, typ, s);
+  } else if(cell.special==='bomb'){
+    if(BLOCK_STYLE==='A' && typ) drawTypeTile(c, typ, s);
+    drawBomb(c, s);
+    if(cell.ice) drawIceBold(c, typ, s);
+  } else {
+    if(BLOCK_STYLE==='A' && typ) drawTypeTile(c, typ, s);
+    drawIconBold(c, typ, s);
+    if(cell.special==='h'||cell.special==='v') drawStripes(c, typ, s, cell.special);
+    if(cell.ice) drawIceBold(c, typ, s);
+  }
+  if(cell.sel){
+    c.strokeStyle='rgba(255,230,80,.95)';
+    c.lineWidth=Math.max(3,s*0.07);
+    c.setLineDash([s*0.12,s*0.08]);
+    if(cell.sleepy||cell.special==='bomb'){ c.beginPath(); c.arc(0,0,s*0.52,0,7); c.stroke(); }
+    else { pathShapeBold(c, typ, s*1.08); c.stroke(); }
+    c.setLineDash([]);
+  }
+  c.restore();
+}
+
+var drawBlockCurrent=drawBlock;
+var drawMiniCurrent=drawMini;
+drawBlock=function(c,x,y,s,cell){
+  if(isBoldStyle()) return drawBlockBold(c,x,y,s,cell||{});
+  return drawBlockCurrent(c,x,y,s,cell);
+};
+drawMini=function(c,typ,x,y,s,special){
+  if(isBoldStyle()){
+    c.save(); c.translate(x,y);
+    if(special==='bomb') drawBomb(c,s);
+    else { drawIconBold(c, typ, s); if(special) drawStripes(c, typ, s, special); }
+    c.restore();
+    return;
+  }
+  return drawMiniCurrent(c,typ,x,y,s,special);
+};
+
+if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape, setBlockStyle, getBlockStyle, BLOCKS_BOLD};
