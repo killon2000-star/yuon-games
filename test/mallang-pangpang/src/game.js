@@ -573,6 +573,46 @@ function playerLv(){ return Math.max(1, G.save.plv|0 || 1); }
 function playerXp(){ return Math.max(0, G.save.xp|0); }
 function xpToNext(lv){ lv=lv||1; return 30+(lv-1)*12; }
 function xpForStars(stars){ return stars>=3?40:stars===2?25:15; }
+function totalXpHeld(){
+  var lv=playerLv(), xp=playerXp(), tot=xp, i;
+  for(i=1;i<lv;i++) tot+=xpToNext(i);
+  return tot;
+}
+function xpFromClearedStages(){
+  var stars=G.save.stars||{}, max=Math.max(1, G.save.max|0), tot=0, id, s;
+  // 클리어한 스테이지(max 이전)와 별 기록에서 경험치를 합산
+  var seen={};
+  Object.keys(stars).forEach(function(k){
+    s=stars[k]|0;
+    if(s>0){ tot+=xpForStars(s); seen[String(k|0)]=true; }
+  });
+  for(id=1;id<max;id++){
+    if(!seen[String(id)]) tot+=xpForStars(1);
+  }
+  return tot;
+}
+function applyTotalXp(total){
+  total=Math.max(0, total|0);
+  var lv=1, xp=total;
+  while(xp>=xpToNext(lv)){
+    xp-=xpToNext(lv);
+    lv+=1;
+  }
+  G.save.plv=lv;
+  G.save.xp=xp;
+}
+function migrateXp(){
+  // 경험치 기능 이전 저장에도 별/클리어 기록만큼 소급 적용. 레벨업 코인은 다시 주지 않음.
+  if(!(G.save.plv>=1)) G.save.plv=1;
+  if(!(G.save.xp>=0)) G.save.xp=0;
+  if(!G.save.stars) G.save.stars={};
+  var earned=xpFromClearedStages();
+  var held=totalXpHeld();
+  if(earned>held){
+    applyTotalXp(earned);
+    writeSave();
+  }
+}
 function grantXp(amount){
   var ups=[], lv=playerLv(), xp=playerXp();
   amount=amount|0; if(amount<0) amount=0;
@@ -755,6 +795,9 @@ function hookApi(){
     askQuit:function(from){ askQuit(from||'title'); },
     confirmQuit:confirmQuit,
     grantXp:grantXp,
+    migrateXp:migrateXp,
+    totalXpHeld:totalXpHeld,
+    xpFromClearedStages:xpFromClearedStages,
     drawXpHud:drawXpHud,
     playerLv:playerLv,
     setBlockStyle:function(s){
@@ -800,8 +843,7 @@ function boot(){
   var tot=0; Object.keys(G.save.stars||{}).forEach(function(k){ tot+=G.save.stars[k]|0; });
   document.querySelectorAll('.stot').forEach(function(el){ el.textContent=tot; });
   document.querySelectorAll('#bMus,#gMus').forEach(function(b){ b.classList.toggle('off', !Music.on); });
-  if(!(G.save.plv>=1)) G.save.plv=1;
-  if(!(G.save.xp>=0)) G.save.xp=0;
+  migrateXp();
   updatePlayBtn();
   drawXpHud();
   syncViewport();
