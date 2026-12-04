@@ -217,6 +217,17 @@ function drawBoardCanvas(){
         c.lineTo(Math.cos(a2)*p.r*0.45, Math.sin(a2)*p.r*0.45);
       }
       c.closePath(); c.fill();
+    } else if(p.shape==='shard'){
+      var as=p.aspect||0.45;
+      c.beginPath();
+      c.moveTo(0,-p.r);
+      c.lineTo(p.r*as, p.r*0.35);
+      c.lineTo(0, p.r);
+      c.lineTo(-p.r*as, p.r*0.22);
+      c.closePath(); c.fill();
+      c.strokeStyle='rgba(70,130,180,.45)';
+      c.lineWidth=1;
+      c.stroke();
     } else {
       c.beginPath(); c.arc(0,0,p.r,0,7); c.fill();
     }
@@ -240,6 +251,24 @@ function drawBoardCanvas(){
   if(G.fx) drawBoardFx(c, cv, L);
 }
 
+function iceBurst(x,y){
+  var cols=['#F4FBFF','#C8ECFF','#7EB8E0','#E8F6FF','#A8D8F0'];
+  var n=11+((Math.random()*3)|0), i, a, sp;
+  for(i=0;i<n;i++){
+    a=Math.random()*Math.PI*2; sp=1.8+Math.random()*3.8;
+    G.parts.push({
+      x:x,y:y,
+      vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-2.2,
+      r:3.5+Math.random()*6,
+      col:cols[i%cols.length],
+      life:1,
+      shape:'shard',
+      rot:Math.random()*6,
+      spin:(Math.random()-.5)*0.35,
+      aspect:0.32+Math.random()*0.4
+    });
+  }
+}
 function burst(x,y, typ){
   var mid=(BLOCKS[typ]&&BLOCKS[typ].mid)|| (typeof popPal==='function'&&popPal(typ)&&popPal(typ).mid) ||'#FFD000';
   var n=18+((Math.random()*6)|0), i, a, sp, isStar;
@@ -545,7 +574,14 @@ async function animatePulse(pulse){
   });
   G.sprites=G.sprites.filter(function(s){ return !popIds[s.id]; });
   (pulse.iceBroke||[]).forEach(function(p){
-    G.sprites.forEach(function(s){ if(s.r===p.r&&s.c===p.c&&s.cell) s.cell.ice=0; });
+    var q=cellCenter(p.r,p.c);
+    iceBurst(q.x,q.y);
+    G.sprites.forEach(function(s){
+      if(s.r===p.r&&s.c===p.c&&s.cell){
+        var live=G.st&&G.st.board&&G.st.board[p.r]&&G.st.board[p.r][p.c];
+        s.cell.ice=live?live.ice:0;
+      }
+    });
   });
   // spawn specials in place
   (pulse.spawned||[]).forEach(function(s){
@@ -1339,6 +1375,11 @@ function hookApi(){
       if(G.screen==='game'){ drawGoals(); drawBoardCanvas(); }
     },
     getBlockStyle:function(){ return (typeof getBlockStyle==='function')?getBlockStyle():'current'; },
+    setIceStyle:function(s){
+      if(typeof setIceStyle==='function') setIceStyle(s);
+      if(G.screen==='game'){ drawGoals(); drawBoardCanvas(); }
+    },
+    getIceStyle:function(){ return (typeof getIceStyle==='function')?getIceStyle():'now'; },
     setDemoBoard:function(rows){
       if(!G.st||!rows) return false;
       G.st.board=rows;

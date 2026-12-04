@@ -254,10 +254,11 @@ function resolvePulse(board, groups, extraSpecials, prefer, types, rng){
     var p=clearTile[k];
     cell=board[p.r][p.c];
     if(!cell) return;
-    // 얼음이 있고, 이 칸이 매치/발동 대상이면 얼음도 깨지고 블록도 사라짐
-    if(cell.ice){
-      // already in iceBroke
+    // 2단계 이상 얼음이 남은 매치 칸은 한 겹만 깨고 블록은 남김
+    if(cell.ice>1 && popSet[k]){
+      return;
     }
+    // 1단계 얼음이 있고 이 칸이 매치면 얼음도 깨지고 블록도 사라짐
     if(cell.sleepy){
       // woke
     } else if(cell.t){
@@ -267,13 +268,12 @@ function resolvePulse(board, groups, extraSpecials, prefer, types, rng){
     board[p.r][p.c]=null;
   });
 
-  // 인접 얼음만 깨진 칸: 얼음 수치만 감소, 블록은 유지
+  // 남은 얼음 칸: 한 겹씩 감소 (이미 지워진 칸은 스킵)
   Object.keys(iw.ice).forEach(function(k){
     var p=iw.ice[k];
     if(board[p.r][p.c] && board[p.r][p.c].ice){
-      board[p.r][p.c].ice=0;
+      board[p.r][p.c].ice=Math.max(0, (board[p.r][p.c].ice|0)-1);
     }
-    // 이미 지워진 칸의 얼음은 popped에 포함
   });
 
   // 특수 블록 생성 (비어 있는 칸에)

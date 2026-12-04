@@ -290,7 +290,7 @@ function drawBlock(c, x, y, s, cell){
   } else {
     drawIcon(c, cell.t, s);
     if(cell.special==='h' || cell.special==='v') drawStripes(c, cell.t, s, cell.special);
-    if(cell.ice) drawIce(c, cell.t, s);
+    if(cell.ice) drawIce(c, cell.t, s, cell.ice);
   }
   if(cell.sel){
     c.strokeStyle = '#FFD000';
@@ -329,6 +329,7 @@ function drawMini(c, typ, x, y, s, special){
 
 // ---- 인식성 샘플 변형 A(색 칸) / B(큰 아이콘). 기본값은 지금 그림. ----
 var BLOCK_STYLE = 'C';
+var ICE_STYLE = 'B';
 var INK_BOLD = 'rgba(28,12,4,.96)';
 var BLOCKS_BOLD = {
   guk:    {name:'사과',   hi:'#FFD080', mid:'#FF5500', lo:'#C32800', tile:'#FFD4A8', rim:'#E89650'},
@@ -345,6 +346,127 @@ function setBlockStyle(st){
   if(typeof applyBoardChrome==='function') applyBoardChrome();
 }
 function getBlockStyle(){ return BLOCK_STYLE; }
+function setIceStyle(st){
+  st=String(st||'now');
+  if(st==='a'||st==='b'||st==='c') st=st.toUpperCase();
+  if(st==='now'||st==='current'||st==='old') ICE_STYLE='now';
+  else ICE_STYLE=(st==='A'||st==='B'||st==='C')?st:'now';
+}
+function getIceStyle(){ return ICE_STYLE; }
+function icePath(c, typ, s){
+  if(typ && typeof isPopStyle==='function' && isPopStyle() && typeof pathShapePop==='function') pathShapePop(c, typ, s);
+  else if(typ && typeof isBoldStyle==='function' && isBoldStyle() && typeof pathShapeBold==='function') pathShapeBold(c, typ, s);
+  else if(typ && typeof pathShape==='function') pathShape(c, typ, s);
+  else { c.beginPath(); c.arc(0,0,s*0.46,0,7); }
+}
+function drawIceSpark(c, x, y, r, rot){
+  c.save(); c.translate(x,y); c.rotate(rot||0.6);
+  c.fillStyle='rgba(255,255,255,.95)';
+  c.beginPath();
+  c.moveTo(0,-r); c.lineTo(r*0.28,0); c.lineTo(0,r); c.lineTo(-r*0.28,0);
+  c.closePath(); c.fill();
+  c.restore();
+}
+function drawIceA(c, typ, s, layer){
+  var thick=layer>=2;
+  c.save();
+  c.lineJoin='round'; c.lineCap='round';
+  // 반투명 얼음 판은 가장자리 띠만 — 한가운데 모양은 그대로 보이게
+  icePath(c, typ, s*1.04);
+  c.strokeStyle=thick?'rgba(150,220,250,.78)':'rgba(165,225,255,.58)';
+  c.lineWidth=Math.max(thick?11:8.5, s*(thick?0.20:0.15));
+  c.stroke();
+  icePath(c, typ, s*1.03);
+  c.strokeStyle=thick?'#1A5F96':'#2A7AB0';
+  c.lineWidth=Math.max(thick?5.4:4.2, s*(thick?0.1:0.08));
+  c.stroke();
+  icePath(c, typ, s*1.03);
+  c.strokeStyle='rgba(255,255,255,.95)';
+  c.lineWidth=Math.max(2, s*0.038);
+  c.stroke();
+  if(thick){
+    icePath(c, typ, s*0.78);
+    c.strokeStyle='rgba(30,100,160,.7)';
+    c.lineWidth=Math.max(2.2, s*0.042);
+    c.stroke();
+  }
+  drawIceSpark(c, -s*0.28, -s*0.22, s*0.07, 0.5);
+  drawIceSpark(c, s*0.24, s*0.18, s*(thick?0.06:0.048), 0.8);
+  c.restore();
+}
+function drawIceB(c, typ, s, layer){
+  var thick=layer>=2;
+  c.save();
+  icePath(c, typ, s*1.02);
+  c.clip();
+  c.fillStyle=thick?'rgba(185,230,255,.28)':'rgba(200,236,255,.16)';
+  c.fill();
+  var cracks=thick?[
+    [-0.28,-0.32, -0.06,-0.02, 0.20,-0.22],
+    [0.08,-0.10, 0.00,0.16, 0.26,0.10],
+    [-0.22,0.06, -0.10,0.24, 0.10,0.28],
+    [0.16,0.18, 0.04,0.02, -0.18,-0.08]
+  ]:[
+    [-0.24,-0.28, -0.04,0.00, 0.20,-0.18],
+    [0.06,-0.08, 0.02,0.18, 0.24,0.12]
+  ];
+  c.lineCap='round'; c.lineJoin='round';
+  cracks.forEach(function(d){
+    c.strokeStyle='rgba(40,110,170,.55)';
+    c.lineWidth=Math.max(thick?2.6:2.0, s*(thick?0.05:0.038));
+    c.beginPath(); c.moveTo(d[0]*s,d[1]*s); c.lineTo(d[2]*s,d[3]*s); c.lineTo(d[4]*s,d[5]*s); c.stroke();
+    c.strokeStyle='rgba(255,255,255,.92)';
+    c.lineWidth=Math.max(1.2, s*0.022);
+    c.beginPath(); c.moveTo(d[0]*s,d[1]*s); c.lineTo(d[2]*s,d[3]*s); c.lineTo(d[4]*s,d[5]*s); c.stroke();
+  });
+  c.restore();
+  c.save();
+  c.lineJoin='round';
+  icePath(c, typ, s*1.03);
+  c.strokeStyle=thick?'#1A5F96':'#3A8EC8';
+  c.lineWidth=Math.max(thick?4.4:3.2, s*(thick?0.08:0.06));
+  c.stroke();
+  icePath(c, typ, s*1.03);
+  c.strokeStyle='rgba(255,255,255,.9)';
+  c.lineWidth=Math.max(1.6, s*0.03);
+  c.stroke();
+  [[-0.34,-0.28,0.075],[-0.30,0.26,0.05],[0.30,-0.24,0.06],[0.28,0.22,0.055]].forEach(function(d,i){
+    if(!thick && i>2) return;
+    drawIceSpark(c, d[0]*s, d[1]*s, d[2]*s, 0.5+i*0.4);
+  });
+  c.restore();
+}
+function drawIceC(c, typ, s, layer){
+  var thick=layer>=2;
+  var w=s*(thick?1.08:1.02), h=s*(thick?1.08:1.02), r=s*0.18;
+  c.save();
+  c.lineJoin='round'; c.lineCap='round';
+  rr2(c, -w/2, -h/2, w, h, r);
+  var g=RG2(c,-s*0.16,-s*0.2,s*0.85,[0,'rgba(255,255,255,'+(thick?0.28:0.16)+')',0.55,'rgba(180,228,255,'+(thick?0.22:0.10)+')',1,'rgba(90,170,220,'+(thick?0.18:0.08)+')']);
+  c.fillStyle=g; c.fill();
+  c.strokeStyle=thick?'#174E80':'#2A7AB0';
+  c.lineWidth=Math.max(thick?5.2:4.0, s*(thick?0.095:0.075));
+  c.stroke();
+  rr2(c, -w/2, -h/2, w, h, r);
+  c.strokeStyle='rgba(255,255,255,.95)';
+  c.lineWidth=Math.max(2, s*0.036);
+  c.stroke();
+  if(thick){
+    rr2(c, -w*0.38, -h*0.38, w*0.76, h*0.76, r*0.7);
+    c.strokeStyle='rgba(30,100,160,.55)';
+    c.lineWidth=Math.max(2, s*0.036);
+    c.stroke();
+  }
+  c.fillStyle='rgba(255,255,255,.72)';
+  c.beginPath();
+  c.moveTo(-w*0.32, -h*0.38);
+  c.lineTo(-w*0.08, -h*0.44);
+  c.lineTo(-w*0.18, -h*0.18);
+  c.closePath(); c.fill();
+  drawIceSpark(c, w*0.28, -h*0.26, s*0.06, 0.7);
+  drawIceSpark(c, -w*0.22, h*0.24, s*0.045, 0.3);
+  c.restore();
+}
 function isBoldStyle(){ return BLOCK_STYLE==='A'||BLOCK_STYLE==='B'; }
 function isPopStyle(){ return BLOCK_STYLE==='C'||BLOCK_STYLE==='D'; }
 function boldPal(typ){ return BLOCKS_BOLD[typ]||BLOCKS_BOLD.guk; }
@@ -607,16 +729,16 @@ function drawBlockBold(c,x,y,s,cell){
   var typ=cell.t;
   if(cell.sleepy){
     drawSleepyBold(c, typ, s, cell.special);
-    if(cell.ice) drawIceBold(c, typ, s);
+    if(cell.ice) drawIce(c, typ, s, cell.ice);
   } else if(cell.special==='bomb'){
     if(BLOCK_STYLE==='A' && typ) drawTypeTile(c, typ, s);
     drawBomb(c, s);
-    if(cell.ice) drawIceBold(c, typ, s);
+    if(cell.ice) drawIce(c, typ, s, cell.ice);
   } else {
     if(BLOCK_STYLE==='A' && typ) drawTypeTile(c, typ, s);
     drawIconBold(c, typ, s);
     if(cell.special==='h'||cell.special==='v') drawStripes(c, typ, s, cell.special);
-    if(cell.ice) drawIceBold(c, typ, s);
+    if(cell.ice) drawIce(c, typ, s, cell.ice);
   }
   if(cell.sel){
     c.strokeStyle='rgba(255,230,80,.95)';
@@ -656,9 +778,13 @@ drawMini=function(c,typ,x,y,s,special){
 
 var drawIceCurrent=drawIce;
 var drawSleepyCurrent=drawSleepy;
-drawIce=function(c,typ,s){
-  if(isPopStyle()) return drawIcePop(c, typ, s);
-  if(isBoldStyle()) return drawIceBold(c, typ, s);
+drawIce=function(c,typ,s,layer){
+  layer=Math.max(1, layer|0);
+  if(ICE_STYLE==='A') return drawIceA(c, typ, s, layer);
+  if(ICE_STYLE==='B') return drawIceB(c, typ, s, layer);
+  if(ICE_STYLE==='C') return drawIceC(c, typ, s, layer);
+  if(isPopStyle()) return drawIcePop(c, typ, s, layer);
+  if(isBoldStyle()) return drawIceBold(c, typ, s, layer);
   return drawIceCurrent(c, typ, s);
 };
 drawSleepy=function(c,s,typ,special){
@@ -849,8 +975,9 @@ function drawIconPop(c, typ, s){
   }
 }
 
-function drawIcePop(c, typ, s){
+function drawIcePop(c, typ, s, layer){
   // 서리를 아주 얇게 — 색이 탁해지지 않게 채우기는 하지 않음
+  layer=Math.max(1, layer|0);
   c.save();
   if(typ){
     pathShapePop(c, typ, s);
@@ -858,12 +985,12 @@ function drawIcePop(c, typ, s){
     c.beginPath(); c.arc(0,0,s*0.46,0,7);
   }
   c.strokeStyle='rgba(255,255,255,.92)';
-  c.lineWidth=Math.max(2.2,s*0.055);
+  c.lineWidth=Math.max(layer>=2?3.2:2.2,s*(layer>=2?0.075:0.055));
   c.stroke();
   if(typ) pathShapePop(c, typ, s);
   else { c.beginPath(); c.arc(0,0,s*0.46,0,7); }
-  c.strokeStyle='rgba(80,160,220,.45)';
-  c.lineWidth=Math.max(1.2,s*0.03);
+  c.strokeStyle=layer>=2?'rgba(60,140,210,.75)':'rgba(80,160,220,.45)';
+  c.lineWidth=Math.max(layer>=2?2.2:1.2,s*(layer>=2?0.05:0.03));
   c.stroke();
   // 가장자리 반짝이 두 개만
   [[-0.30,-0.22,0.055],[0.26,0.20,0.045]].forEach(function(d){
@@ -900,14 +1027,14 @@ function drawBlockPop(c,x,y,s,cell){
   var typ=cell.t;
   if(cell.sleepy){
     drawSleepyPop(c, typ, s, cell.special);
-    if(cell.ice) drawIcePop(c, typ, s);
+    if(cell.ice) drawIce(c, typ, s, cell.ice);
   } else if(cell.special==='bomb'){
     drawBomb(c, s);
-    if(cell.ice) drawIcePop(c, typ, s);
+    if(cell.ice) drawIce(c, typ, s, cell.ice);
   } else {
     drawIconPop(c, typ, s);
     if(cell.special==='h'||cell.special==='v') drawStripes(c, typ, s, cell.special);
-    if(cell.ice) drawIcePop(c, typ, s);
+    if(cell.ice) drawIce(c, typ, s, cell.ice);
   }
   if(cell.sel){
     c.strokeStyle='rgba(255,230,80,.95)';
@@ -958,4 +1085,4 @@ function drawIceBadge(c, s){
   c.restore();
 }
 
-if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape, setBlockStyle, getBlockStyle, BLOCKS_BOLD, BLOCKS_POP, paintPlainBoard, applyBoardChrome, TYPE_NAMES, typeName, drawIceBadge};
+if(typeof module !== 'undefined') module.exports = {drawBlock, drawMini, drawIcon, BLOCKS, BLOCK_ORDER, drawIce, drawSleepy, drawBomb, pathShape, setBlockStyle, getBlockStyle, setIceStyle, getIceStyle, BLOCKS_BOLD, BLOCKS_POP, paintPlainBoard, applyBoardChrome, TYPE_NAMES, typeName, drawIceBadge};
