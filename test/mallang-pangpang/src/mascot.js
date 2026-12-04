@@ -58,4 +58,98 @@ function drawCapyOn(el, mood, blink){
   capy3d(c, mood || 0, !!blink, false);
   c.restore();
 }
-if(typeof module !== 'undefined') module.exports = {drawCapyOn, capy3d, yuzuAt, capyShadow, rr, E, RG, CAPY_BOX};
+function poseWinDance(stars, u){
+  stars=stars|0; if(stars<1) stars=1; if(stars>3) stars=3;
+  u=((u%1)+1)%1;
+  var p={x:0,y:0,rot:0,sx:1,sy:1,yz:0};
+  var a, hop, t;
+  if(stars<=1){
+    a=u*Math.PI*2;
+    p.x=Math.sin(a)*16;
+    p.y=Math.sin(a*2)*2;
+    p.rot=Math.sin(a)*0.22;
+    p.sx=1+Math.sin(a)*0.06;
+    p.sy=1-Math.sin(a)*0.05;
+    p.yz=Math.sin(a*2)*2;
+  }else if(stars===2){
+    a=Math.sin(u*Math.PI*2)*0.22;
+    if(u<0.14){
+      t=u/0.14;
+      p.sy=1-0.24*t; p.sx=1+0.22*t; p.y=3*t; p.rot=a*0.45;
+    }else if(u<0.52){
+      t=(u-0.14)/0.38;
+      hop=Math.sin(t*Math.PI);
+      p.y=3-24*hop;
+      p.sy=0.76+0.40*hop;
+      p.sx=1.22-0.28*hop;
+      p.rot=a;
+      p.yz=-8*hop;
+    }else if(u<0.70){
+      t=(u-0.52)/0.18;
+      hop=Math.sin(t*Math.PI);
+      p.y=4*hop; p.sy=0.76+0.08*t; p.sx=1.20-0.08*t; p.rot=a*0.6; p.yz=2*hop;
+    }else{
+      t=(u-0.70)/0.30;
+      p.sy=0.84+0.16*t; p.sx=1.12-0.12*t; p.y=3*(1-t); p.rot=a*(1-t*0.5);
+    }
+  }else{
+    if(u<0.12){
+      t=u/0.12;
+      p.sy=1-0.28*t; p.sx=1+0.24*t; p.y=5*t;
+    }else if(u<0.58){
+      t=(u-0.12)/0.46;
+      hop=Math.sin(t*Math.PI);
+      p.y=5-32*hop;
+      p.rot=t*Math.PI*2;
+      p.sy=0.72+0.46*hop;
+      p.sx=1.24-0.28*hop;
+      p.yz=-16*hop;
+    }else if(u<0.78){
+      t=(u-0.58)/0.20;
+      hop=Math.sin(t*Math.PI);
+      p.y=5+3*hop; p.sy=0.70+0.14*t; p.sx=1.26-0.14*t; p.yz=5*hop;
+    }else{
+      t=(u-0.78)/0.22;
+      p.sy=0.84+0.16*t; p.sx=1.12-0.12*t; p.y=5*(1-t);
+    }
+  }
+  return p;
+}
+
+function drawCapyWin(el, mood, pose){
+  var e=typeof el==='string'?document.getElementById(el):el;
+  if(!e) return;
+  var w=e.width, h=e.height, c=e.getContext('2d');
+  c.clearRect(0,0,w,h);
+  pose=pose||{x:0,y:0,rot:0,sx:1,sy:1,yz:0};
+  var B=CAPY_BOX, jumpRoom=54, sideRoom=28;
+  var k=Math.min(w/(B.w+sideRoom*2), h/(B.h+8+jumpRoom));
+  var ox=(w-B.w*k)/2, oy=(h-(B.h+8)*k)/2+(jumpRoom*k)*0.42;
+  c.save();
+  c.translate(ox,oy);
+  c.scale(k,k);
+  c.translate(B.ox,B.oy);
+  var lift=Math.max(0, -pose.y/32);
+  c.save();
+  c.translate(-5+pose.x*0.25, 46);
+  c.scale(1-0.32*lift, 1-0.12*lift);
+  capyShadow(c);
+  c.restore();
+  c.save();
+  c.translate(pose.x, pose.y);
+  c.rotate(pose.rot||0);
+  c.translate(0, 42);
+  c.scale(pose.sx||1, pose.sy||1);
+  c.translate(0, -42);
+  capy3d(c, mood||1, false, true);
+  c.restore();
+  var hx=22, hy=-31, ca=Math.cos(pose.rot||0), sa=Math.sin(pose.rot||0);
+  var sx=pose.sx||1, sy=pose.sy||1;
+  var fx=hx*sx, fy=42+(hy-42)*sy;
+  var wx=pose.x + fx*ca - fy*sa;
+  var wy=pose.y + fx*sa + fy*ca + (pose.yz||0);
+  yuzuAt(c, wx, wy, 1);
+  c.restore();
+}
+
+if(typeof module !== 'undefined') module.exports = {drawCapyOn, drawCapyWin, poseWinDance, capy3d, yuzuAt, capyShadow, rr, E, RG, CAPY_BOX};

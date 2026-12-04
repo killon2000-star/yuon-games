@@ -349,7 +349,59 @@ function startLevel(id, seed){
   });
 }
 
+var winDance={raf:0, stars:1, t0:0, frozen:null};
+var winXpTimers=[];
+function clearWinXpTimers(){
+  winXpTimers.forEach(function(id){ clearTimeout(id); });
+  winXpTimers=[];
+  var ov=$('ovLvup'); if(ov) ov.classList.remove('on');
+}
+
+function stopWinDance(){
+  if(winDance.raf){ cancelAnimationFrame(winDance.raf); winDance.raf=0; }
+  winDance.frozen=null;
+}
+function winDancePeriod(stars){ return stars>=3?1360:stars===2?760:1180; }
+function paintWinDance(u){
+  if(typeof drawCapyWin!=='function'){ drawCapyOn('capyW',1,false); return; }
+  var pose=poseWinDance(winDance.stars, u);
+  drawCapyWin('capyW', 1, pose);
+}
+function startWinDance(stars){
+  stopWinDance();
+  winDance.stars=Math.max(1, Math.min(3, stars|0));
+  winDance.t0=performance.now();
+  function tick(now){
+    if(!$('ovWin')||!$('ovWin').classList.contains('on')){ winDance.raf=0; return; }
+    var u=((now-winDance.t0)/winDancePeriod(winDance.stars))%1;
+    paintWinDance(u);
+    winDance.raf=requestAnimationFrame(tick);
+  }
+  paintWinDance(0);
+  winDance.raf=requestAnimationFrame(tick);
+}
+function setWinDancePhase(u){
+  u=((+u||0)%1+1)%1;
+  winDance.frozen=u;
+  if(winDance.raf){ cancelAnimationFrame(winDance.raf); winDance.raf=0; }
+  paintWinDance(u);
+}
+function previewWin(stars){
+  stars=Math.max(1, Math.min(3, stars|0));
+  $('wTitle').textContent='스테이지 클리어!';
+  $('wRate').textContent=stars>=3?'완벽해요!':(stars===2?'잘했어요!':'클리어!');
+  if($('wMoves')) $('wMoves').textContent=stars===3?'22':(stars===2?'8':'2');
+  if($('wBest')) $('wBest').textContent=$('wMoves').textContent;
+  if($('wCoins')) $('wCoins').textContent='+30';
+  var els=document.querySelectorAll('#ovWin .stars i');
+  for(var i=0;i<3;i++) els[i].classList.toggle('off', i>=stars);
+  openOv('ovWin');
+  startWinDance(stars);
+}
+
 function closeOv(){
+  stopWinDance();
+  clearWinXpTimers();
   document.querySelectorAll('.ov').forEach(function(s){ s.classList.remove('on'); });
   $('stage').classList.remove('has-ov');
 }
@@ -382,10 +434,10 @@ function finishWin(){
   $('wCoins').textContent='+30';
   var stars=document.querySelectorAll('#ovWin .stars i');
   for(var i=0;i<3;i++) stars[i].classList.toggle('off', i>=G.st.stars);
-  drawCapyOn('capyW', 1, false);
   paintXp('W', before.plv, before.xp, before.need);
   if($('xpNumW')) $('xpNumW').textContent='+'+xpGain;
   openOv('ovWin');
+  startWinDance(G.st.stars);
   updatePlayBtn();
   animateWinXp(before, xpRes);
 }
@@ -1134,15 +1186,15 @@ function animateWinXp(before, res){
   setW(before.need? (before.xp/before.need*100):0, 0);
   requestAnimationFrame(function(){
     if(res.ups && res.ups.length){
-      setTimeout(function(){ setW(100, 500); }, 40);
-      setTimeout(function(){
+      winXpTimers.push(setTimeout(function(){ setW(100, 500); }, 40));
+      winXpTimers.push(setTimeout(function(){
         if(badge) badge.textContent='Lv '+res.plv;
         setW(0, 0);
         requestAnimationFrame(function(){ setW(res.need?(res.xp/res.need*100):0, 500); });
-      }, 620);
-      setTimeout(showUp, 1200);
+      }, 620));
+      winXpTimers.push(setTimeout(showUp, 1200));
     } else {
-      setTimeout(function(){ setW(res.need?(res.xp/res.need*100):0, 600); }, 40);
+      winXpTimers.push(setTimeout(function(){ setW(res.need?(res.xp/res.need*100):0, 600); }, 40));
     }
   });
 }
@@ -1295,6 +1347,10 @@ function hookApi(){
       drawBoardCanvas();
       return true;
     },
+    previewWin:previewWin,
+    startWinDance:startWinDance,
+    setWinDancePhase:setWinDancePhase,
+    winDanceStars:function(){ return winDance.stars; },
     showTitle:function(){ closeOv(); showScr('title'); },
 
     showMap:function(){ closeOv(); renderMap(); showScr('levels'); },
