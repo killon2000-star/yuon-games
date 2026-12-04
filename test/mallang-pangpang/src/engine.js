@@ -373,6 +373,29 @@ function applySwap(board, r1,c1,r2,c2, types, rng){
   return result;
 }
 
+function applyBurst(board, extraSpecials, types, rng){
+  var result={ok:true, steps:[], collected:{}, iceBroke:0, woke:0, board:board};
+  var firstExtra=extraSpecials||[];
+  var safety=0;
+  while(safety++<30){
+    var groups=findMatches(board);
+    if(!groups.length && !(firstExtra && firstExtra.length)) break;
+    var pulse=resolvePulse(board, groups, firstExtra, null, types, rng);
+    firstExtra=null;
+    result.steps.push({type:'pulse', pulse:pulse});
+    Object.keys(pulse.collected).forEach(function(typ){ result.collected[typ]=(result.collected[typ]||0)+pulse.collected[typ]; });
+    result.iceBroke += pulse.iceBroke.length;
+    result.woke += pulse.woke.length;
+  }
+  if(!hasValidMove(board)){
+    reshuffleBoard(board, types, rng);
+    result.steps.push({type:'reshuffle', board:cloneBoard(board)});
+    result.reshuffled=true;
+  }
+  result.board=board;
+  return result;
+}
+
 function fillNoMatch(n, types, rng){
   var b=emptyBoard(n), r,c,i;
   for(r=0;r<n;r++) for(c=0;c<n;c++){
@@ -512,7 +535,7 @@ var Engine = {
   TYPES:TYPES, N:N, rngSeed:rngSeed, cloneBoard:cloneBoard, cloneCell:cloneCell, makeCell:makeCell,
   emptyBoard:emptyBoard, findMatches:findMatches, hasValidMove:hasValidMove, listValidMoves:listValidMoves,
   hasMatchAtOrAfterSwap:hasMatchAtOrAfterSwap, applySwap:applySwap, generateBoard:generateBoard,
-  reshuffleBoard:reshuffleBoard, hint:hint, starsFor:starsFor, goalsDone:goalsDone,
+  reshuffleBoard:reshuffleBoard, applyBurst:applyBurst, hint:hint, starsFor:starsFor, goalsDone:goalsDone,
   applyCollected:applyCollected, makeLevelState:makeLevelState, fillNoMatch:fillNoMatch, adj:adj, swappable:swappable
 };
 if(typeof module!=='undefined') module.exports=Engine;
