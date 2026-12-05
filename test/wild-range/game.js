@@ -29,10 +29,10 @@ const fmtC = n => Math.round(n).toLocaleString();
 const cv = $('#cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = Math.min(window.devicePixelRatio || 1, 3);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  if (G) clampCam();
+  if (G) { clampCam(); if (!G.scoped) { if (!G.markX) { G.markX = W / 2; G.markY = H / 2; } clampMark(); } }
 }
 window.addEventListener('resize', resize);
 
@@ -67,6 +67,8 @@ function audioInit() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   const a = new AC(); AU.ctx = a;
   AU.master = a.createGain(); AU.master.gain.value = S.sound ? 0.9 : 0; AU.master.connect(a.destination);
+  AU.ambLP = a.createBiquadFilter(); AU.ambLP.type = 'lowpass'; AU.ambLP.frequency.value = 8000; AU.ambLP.Q.value = 0.7;
+  AU.ambBus = a.createGain(); AU.ambBus.gain.value = 1; AU.ambBus.connect(AU.ambLP); AU.ambLP.connect(AU.master);
   const len = a.sampleRate * 2, nb = a.createBuffer(1, len, a.sampleRate), d = nb.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   AU.noise = nb;
@@ -119,7 +121,20 @@ function sfxWhoosh(dur) {
 }
 function sfxBeat() {
   if (!AU.ctx) return; const a = AU.ctx, t = a.currentTime;
-  [0, 0.16].forEach((dt, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 52; o.connect(g); env(g, t + dt, 0.01, i ? 0.25 : 0.4, 0.12); g.connect(AU.master); o.start(t + dt); o.stop(t + dt + 0.25); });
+  [0, 0.16].forEach((dt, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 52; o.connect(g); env(g, t + dt, 0.01, i ? 0.32 : 0.5, 0.14); g.connect(AU.master); o.start(t + dt); o.stop(t + dt + 0.25); });
+}
+function sfxGasp() {
+  if (!AU.ctx) return; const a = AU.ctx, t = a.currentTime;
+  const s = nsrc(null, t, 0.35), bp = a.createBiquadFilter(), g = a.createGain();
+  bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(400, t + 0.28); bp.Q.value = 1.2;
+  s.connect(bp); bp.connect(g); env(g, t, 0.02, 0.45, 0.28); g.connect(AU.master);
+  const o = a.createOscillator(), g2 = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(280, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.3);
+  o.connect(g2); env(g2, t, 0.015, 0.22, 0.25); g2.connect(AU.master); o.start(t); o.stop(t + 0.4);
+}
+function setAmbMuffle(on) {
+  if (!AU.ambLP || !AU.ctx) return; const t = AU.ctx.currentTime;
+  AU.ambLP.frequency.cancelScheduledValues(t);
+  AU.ambLP.frequency.setTargetAtTime(on ? 380 : 8000, t, on ? 0.08 : 0.14);
 }
 function sfxUi() { if (!AU.ctx) return; const a = AU.ctx, t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1250; o.type = 'triangle'; o.connect(g); env(g, t, 0.003, 0.12, 0.05); g.connect(AU.master); o.start(t); o.stop(t + 0.1); }
 function sfxStar(i) { if (!AU.ctx) return; const a = AU.ctx, t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.frequency.value = [784, 988, 1319][i] || 1319; o.type = 'sine'; o.connect(g); env(g, t, 0.005, 0.25, 0.5); g.connect(AU.master); o.start(t); o.stop(t + 0.7); }
@@ -127,7 +142,7 @@ function ambStart(kind, windStrength) {
   ambStop(); if (!AU.ctx) return; const a = AU.ctx;
   const s = a.createBufferSource(); s.buffer = AU.brown; s.loop = true; const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420 + windStrength * 60;
   const g = a.createGain(); g.gain.value = 0.05 + windStrength * 0.018; const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.13; lg.gain.value = g.gain.value * 0.6;
-  lfo.connect(lg); lg.connect(g.gain); s.connect(lp); lp.connect(g); g.connect(AU.master); s.start(); lfo.start();
+  lfo.connect(lg); lg.connect(g.gain); s.connect(lp); lp.connect(g); g.connect(AU.ambBus || AU.master); s.start(); lfo.start();
   AU.amb = { s, lfo, kind, next: 2 };
 }
 function ambStop() { if (AU.amb) { try { AU.amb.s.stop(); AU.amb.lfo.stop(); } catch (e) { } AU.amb = null; } }
@@ -137,7 +152,7 @@ function ambTick(dt) {
   const a = AU.ctx, t = a.currentTime, n = 2 + (Math.random() * 4 | 0), base = rnd(2600, 4200);
   for (let i = 0; i < n; i++) { const o = a.createOscillator(), g = a.createGain(), tt = t + i * rnd(0.09, 0.16); o.type = 'sine';
     o.frequency.setValueAtTime(base, tt); o.frequency.exponentialRampToValueAtTime(base * rnd(1.15, 1.5), tt + 0.06);
-    o.connect(g); env(g, tt, 0.005, 0.035, 0.07); g.connect(AU.master); g.connect(AU.verb); o.start(tt); o.stop(tt + 0.15); }
+    o.connect(g); env(g, tt, 0.005, 0.035, 0.07); g.connect(AU.ambBus || AU.master); g.connect(AU.verb); o.start(tt); o.stop(tt + 0.15); }
 }
 
 /* ---------------- game state ---------------- */
@@ -173,7 +188,8 @@ function makeInstance(sp, z, zi, nx, ny) {
   return a;
 }
 function gradeInstance(a, im, gr, hiH) {
-  const th = Math.max(24, Math.min(im.height, Math.ceil(hiH || a.h * 1.5)));
+  const need = hiH || a.h * Math.max(3, (upv('zoom') || 4) * 3);
+  const th = Math.max(48, Math.min(im.height, Math.ceil(need)));
   const tw = Math.max(8, Math.round(im.width * th / im.height));
   const c = document.createElement('canvas'); c.width = tw; c.height = th; const x = c.getContext('2d');
   x.drawImage(im, 0, 0, tw, th);
@@ -182,7 +198,7 @@ function gradeInstance(a, im, gr, hiH) {
   let sl = 0, sa = 0; for (let i = 0; i < p.length; i += 16) { const al = p[i + 3]; if (al > 128) { sl += (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]); sa++; } }
   const aLum = sa ? sl / sa : 100; const gL = G.groundLum[a.zi] || 110;
   const k = clamp(Math.pow(gL * gr.lum / aLum, 0.5) * Math.pow(gr.lum, 0.5), 0.3, 1.7);
-  const hz = clamp(gr.hazeK * (a.d - 40) / 300, 0, 0.6), hc = gr.haze, tn = gr.tint, sat = gr.sat;
+  const hz = clamp(gr.hazeK * Math.max(0, a.d - 90) / 500, 0, 0.28), hc = gr.haze, tn = gr.tint, sat = gr.sat;
   const rim = G.L.grade.rim;
   const A = (xx, yy) => (xx < 0 || yy < 0 || xx >= tw || yy >= th) ? 0 : p[(yy * tw + xx) * 4 + 3];
   const rk = Math.max(1, Math.round(th * 0.02));
@@ -193,18 +209,14 @@ function gradeInstance(a, im, gr, hiH) {
     r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat;
     r *= k * tn[0]; g *= k * tn[1]; b *= k * tn[2];
     // mild contrast compression to sit in photo
-    r = 128 + (r - 128) * 0.94; g = 128 + (g - 128) * 0.94; b = 128 + (b - 128) * 0.94;
+    r = 128 + (r - 128) * 1.04; g = 128 + (g - 128) * 1.04; b = 128 + (b - 128) * 1.04;
     if (rim) { const e = (A(xx, yy - rk) < 90 ? 1 : 0) + (A(xx - rk, yy) < 90 ? 0.6 : 0) + (A(xx + rk, yy) < 90 ? 0.6 : 0); if (e) { const m = Math.min(1, e * 0.55) * (al / 255); r = lerp(r, rim[0], m * 0.75); g = lerp(g, rim[1], m * 0.7); b = lerp(b, rim[2], m * 0.6); } }
     r = lerp(r, hc[0], hz); g = lerp(g, hc[1], hz); b = lerp(b, hc[2], hz);
-    // soften the hard cut edge
-    let ea = al; if (al > 200) { const n = A(xx - 1, yy) + A(xx + 1, yy) + A(xx, yy - 1) + A(xx, yy + 1); if (n < 900) ea = al * 0.82; }
+    // 1px edge feather only (keeps a clean silhouette)
+    let ea = al; if (al > 40) { const n = A(xx - 1, yy) + A(xx + 1, yy) + A(xx, yy - 1) + A(xx, yy + 1); if (n < 40) ea = al * 0.35; else if (n < 200) ea = al * 0.7; }
     out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = ea;
   }
   id.data.set(out); x.putImageData(id, 0, 0);
-  // distance softness: downsample a bit for far animals so they match the photo's own sharpness
-  const soft = clamp((a.d - 150) / 600, 0, 0.35) + 0.06;
-  if (soft > 0.05) { const s2 = document.createElement('canvas'); s2.width = Math.max(4, tw * (1 - soft) | 0); s2.height = Math.max(4, th * (1 - soft) | 0);
-    const x2 = s2.getContext('2d'); x2.imageSmoothingQuality = 'high'; x2.drawImage(c, 0, 0, s2.width, s2.height); x.clearRect(0, 0, tw, th); x.imageSmoothingQuality = 'high'; x.drawImage(s2, 0, 0, tw, th); }
   return c;
 }
 function makeOccMask(kind) {
@@ -230,7 +242,7 @@ async function startLevel(idx) {
   sps.forEach(s => { if (!MASK[s]) buildMask(s, IMG[anSrc(s)].im); });
   G = { idx, L, bg, bgW: bg.width, bgH: bg.height, f: L.zones[0].f, t: 0, timeLeft: L.time, ammo: L.ammo + weapon().ammo,
     shots: 0, hits: 0, vitals: 0, score: 0, kills: {}, killList: [], animals: [], parts: [], pending: [], scoped: false, mag: Math.min(6, upv('zoom')), hintN: 0,
-    camX: 0, camY: 0, breath: 1, holding: false, exhausted: 0, cycle: 0, recoil: 0, flash: 0, over: false, endT: -1, kc: null, wind: 0, windBase: 0, windDir: 1, swayT: Math.random() * 10,
+    camX: 0, camY: 0, markX: 0, markY: 0, breath: 1, holding: false, exhausted: 0, gaspT: 0, shake: 0, muffleOn: false, cycle: 0, recoil: 0, flash: 0, over: false, endT: -1, kc: null, wind: 0, windBase: 0, windDir: 1, swayT: Math.random() * 10,
     beatT: 0, alertAll: 0, paused: false, toastT: 0 };
   // ground luminance per zone (sample bg)
   const sc = document.createElement('canvas'); sc.width = 160; sc.height = Math.round(160 * G.bgH / G.bgW); const sx = sc.getContext('2d'); sx.drawImage(bg, 0, 0, sc.width, sc.height);
@@ -259,19 +271,40 @@ async function startLevel(idx) {
   G.camX = G.bgW * (L.start || 0.5); G.camY = G.bgH * 0.55; clampCam();
   // aim the opening view at the zone band
   const zb = L.zones[0]; G.camY = G.bgH * (zb.y0 + zb.y1) / 2; clampCam();
+  G.markX = W / 2; G.markY = H / 2; G.mag = Math.min(G.mag, maxMag());
   setReverb(L.reverb); if (AU.echoOut) AU.echoOut.gain.value = L.id === 'canyon' ? 0.45 : 0.08;
   ambStart(L.amb, G.windBase);
   $('#loading').classList.remove('on');
   show('play'); $('#hud').classList.remove('scoped', 'kill'); buildMissionHud(); hint(T('hintPan'), 5);
 }
 function baseZoom() { return Math.max(H / G.bgH, W / G.bgW); }
+function maxMag() { const bz = baseZoom(), cap = Math.max(4, 3.2 / bz); return Math.min(upv('zoom'), cap); }
 function curZoom() { return baseZoom() * (G.scoped ? G.mag : 1); }
 function viewCY() { return G.scoped ? scopeGeom().cy : H / 2; }
 function scopeGeom() { const portrait = H > W; const r = portrait ? Math.min(W * 0.47, H * 0.32) : Math.min(H * 0.40, W * 0.30); return { cx: W / 2, cy: portrait ? H * 0.46 : H * 0.5, r }; }
+function markPad() { return { l: Math.max(18, W * 0.04), r: Math.max(18, W * 0.04), t: Math.max(64, H * 0.10), b: Math.max(96, H * 0.18) }; }
 function clampCam() {
   const Z = curZoom(), hw = W / 2 / Z, cyOff = viewCY(), top = cyOff / Z, bot = (H - cyOff) / Z;
   G.camX = clamp(G.camX, Math.min(hw, G.bgW / 2), Math.max(G.bgW - hw, G.bgW / 2));
   G.camY = clamp(G.camY, Math.min(top, G.bgH / 2), Math.max(G.bgH - bot, G.bgH / 2));
+}
+function clampMark() {
+  if (!G || G.scoped) return;
+  const p = markPad(), Z = curZoom();
+  G.markX = clamp(G.markX, p.l, W - p.r);
+  G.markY = clamp(G.markY, p.t, H - p.b);
+  let wx = G.camX + (G.markX - W / 2) / Z, wy = G.camY + (G.markY - H / 2) / Z;
+  wx = clamp(wx, 0, G.bgW); wy = clamp(wy, 0, G.bgH);
+  G.markX = clamp((wx - G.camX) * Z + W / 2, p.l, W - p.r);
+  G.markY = clamp((wy - G.camY) * Z + H / 2, p.t, H - p.b);
+}
+function panUnscoped(dx, dy) {
+  const p = markPad(), Z = curZoom();
+  G.markX += dx; G.markY += dy;
+  const ox = G.markX < p.l ? G.markX - p.l : G.markX > W - p.r ? G.markX - (W - p.r) : 0;
+  const oy = G.markY < p.t ? G.markY - p.t : G.markY > H - p.b ? G.markY - (H - p.b) : 0;
+  if (ox || oy) { const cx0 = G.camX, cy0 = G.camY; G.camX += ox / Z; G.camY += oy / Z; clampCam(); G.markX += (G.camX - cx0) * Z; G.markY += (G.camY - cy0) * Z; }
+  clampMark();
 }
 
 /* ---------------- simulation ---------------- */
@@ -292,7 +325,13 @@ function swayOffset() {
   y -= G.recoil * pxPerMil() * 9;
   return { x, y };
 }
-function aimPoint() { const s = swayOffset(); return { x: G.camX + s.x, y: G.camY + s.y }; }
+function aimPoint() {
+  const s = swayOffset(), sh = (G.shake || 0) * pxPerMil() * 8;
+  const sx = s.x + (sh ? (Math.random() - 0.5) * sh : 0), sy = s.y + (sh ? (Math.random() - 0.5) * sh : 0);
+  if (G.scoped) return { x: G.camX + sx, y: G.camY + sy };
+  const Z = curZoom();
+  return { x: G.camX + (G.markX - W / 2) / Z + sx * 0.25, y: G.camY + (G.markY - H / 2) / Z + sy * 0.25 };
+}
 function windNow() { return G.windDir * (G.windBase + Math.sin(G.t * 0.31) * 0.5 + Math.sin(G.t * 0.87 + 1) * 0.25); }
 function animalGeom(a) {
   const top = a.y - a.h + a.sink + a.bob, left = a.x - a.w / 2;
@@ -447,8 +486,13 @@ function update(dt) {
   // breath
   const bd = upv('breath');
   if (G.exhausted > 0) { G.exhausted -= dt; G.holding = false; }
-  if (G.holding && G.scoped && G.exhausted <= 0) { G.breath -= dt / bd; G.beatT -= dt; if (G.beatT <= 0) { G.beatT = 0.85; sfxBeat(); } if (G.breath <= 0) { G.breath = 0; G.exhausted = 1.8; } }
-  else G.breath = Math.min(1, G.breath + dt * (G.scoped ? 0.28 : 0.6));
+  if (G.holding && G.scoped && G.exhausted <= 0) {
+    G.breath -= dt / bd; G.beatT -= dt; if (G.beatT <= 0) { G.beatT = 0.72; sfxBeat(); }
+    if (G.breath <= 0) { G.breath = 0; G.exhausted = 1.8; G.gaspT = 0.45; G.shake = 1; sfxGasp(); setAmbMuffle(false); G.muffleOn = false; }
+  } else G.breath = Math.min(1, G.breath + dt * (G.scoped ? 0.28 : 0.6));
+  const muf = !!(G.holding && G.scoped && G.exhausted <= 0 && G.breath > 0);
+  if (muf !== G.muffleOn) { G.muffleOn = muf; setAmbMuffle(muf); }
+  if (G.gaspT > 0) G.gaspT -= dt; G.shake = Math.max(0, G.shake - dt * 2.4);
   G.cycle = Math.max(0, G.cycle - dt); G.recoil = Math.max(0, G.recoil - dt * 3.2); G.flash = Math.max(0, G.flash - dt * 7);
   if (G.magAnim != null) { G.magAnim = Math.min(1, G.magAnim + dt * 4.5); if (G.magAnim >= 1) G.magAnim = null; }
   // pending impacts
@@ -600,9 +644,11 @@ function drawLetterbox(kv) {
 function drawOverview() {
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.42)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  // centre aim marker
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(W / 2, H / 2, 18, 0, TAU); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 1.8, 0, TAU); ctx.fill();
+  const mx = G.markX, my = G.markY;
+  ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(mx, my, 18, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mx - 26, my); ctx.lineTo(mx - 10, my); ctx.moveTo(mx + 10, my); ctx.lineTo(mx + 26, my);
+  ctx.moveTo(mx, my - 26); ctx.lineTo(mx, my - 10); ctx.moveTo(mx, my + 10); ctx.lineTo(mx, my + 26); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(mx, my, 1.8, 0, TAU); ctx.fill();
 }
 function drawScope(Z) {
   const { cx, cy, r } = scopeGeom();
@@ -613,7 +659,17 @@ function drawScope(Z) {
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
   const vg = ctx.createRadialGradient(cx + ox, cy + oy, r * 0.62, cx + ox, cy + oy, r * 1.04); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.75, 'rgba(0,0,0,0.35)'); vg.addColorStop(1, 'rgba(0,0,0,0.97)');
   ctx.fillStyle = vg; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-  if (G.holding && G.breath > 0) { ctx.fillStyle = 'rgba(0,10,20,0.08)'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); }
+  const holding = G.holding && G.breath > 0 && G.exhausted <= 0;
+  if (holding) {
+    const tun = 0.55 + (1 - G.breath) * 0.22;
+    const vg2 = ctx.createRadialGradient(cx, cy, r * 0.22, cx, cy, r * 1.02);
+    vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(tun, 'rgba(0,10,18,0.16)'); vg2.addColorStop(1, 'rgba(0,0,0,0.78)');
+    ctx.fillStyle = vg2; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    const vg3 = ctx.createRadialGradient(cx, cy, r * 0.36, cx, cy, r);
+    vg3.addColorStop(0, 'rgba(0,0,0,0)'); vg3.addColorStop(1, 'rgba(16,26,34,0.38)');
+    ctx.fillStyle = vg3; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  if (G.gaspT > 0) { ctx.fillStyle = `rgba(0,0,0,${0.18 * clamp(G.gaspT / 0.25, 0, 1)})`; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); }
   // reticle
   const k = 1.4, post = 4.2;
   ctx.strokeStyle = '#050505'; ctx.lineCap = 'butt';
@@ -646,17 +702,29 @@ function drawScope(Z) {
 /* ---------------- input ---------------- */
 const ptrs = new Map(); let pinch0 = 0, mag0 = 0, tapInfo = null, lastTap = { t: 0, x: 0, y: 0 };
 function zoomSteps() { return [2, 3, 4, 6, 8, 10].filter(z => z <= upv('zoom')); }
-function setMag(m) { G.mag = clamp(m, 2, upv('zoom')); clampCam(); }
-function screenToWorld(x, y) { const Z = curZoom(), vcy = viewCY(); return { x: G.camX + (x - W / 2) / Z, y: G.camY + (y - vcy) / Z }; }
+function setMag(m) { G.mag = clamp(m, 2, maxMag()); clampCam(); }
+function screenToWorld(x, y) { const Z = curZoom(), vcy = G.scoped ? viewCY() : H / 2; return { x: G.camX + (x - W / 2) / Z, y: G.camY + (y - vcy) / Z }; }
 function setScoped(on, at) {
   if (!G) return; if (on === G.scoped && !at) return;
-  if (at) { G.camX = at.x; G.camY = at.y; }
+  if (on) {
+    const w = at || screenToWorld(G.markX, G.markY);
+    G.camX = w.x; G.camY = w.y; G.mag = Math.min(G.mag, maxMag());
+  } else {
+    const w = at || { x: G.camX, y: G.camY };
+    G.scoped = false; clampCam();
+    const Z = curZoom();
+    G.markX = W / 2 + (w.x - G.camX) * Z;
+    G.markY = H / 2 + (w.y - G.camY) * Z;
+    clampMark();
+  }
   G.scoped = on; G.holding = false; if (on) { G.magAnim = 0; } clampCam();
+  if (!on) { setAmbMuffle(false); G.muffleOn = false; }
   $('#hud').classList.toggle('scoped', on);
   if (on && G.hintN++ < 2) hint(T('hintScope'), 3.5);
   sfxUi();
 }
 cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
   audioInit(); if (!G || screen !== 'play' || G.paused || G.kc) return;
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) tapInfo = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
@@ -665,7 +733,8 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId) || !G) return; const p = ptrs.get(e.pointerId); const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (ptrs.size === 1) {
-    const Z = curZoom(), k = G.scoped ? S.sens * 0.85 : 1; G.camX -= dx / Z * k; G.camY -= dy / Z * k; clampCam();
+    if (G.scoped) { const Z = curZoom(), k = S.sens * 0.85; G.camX -= dx / Z * k; G.camY -= dy / Z * k; clampCam(); }
+    else panUnscoped(dx, dy);
     if (tapInfo) tapInfo.moved += Math.abs(dx) + Math.abs(dy);
   } else if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -860,14 +929,14 @@ function openSettings(fromPause) {
 /* ---------------- test hooks (local QA only; no network) ---------------- */
 window.__wr = {
   get G() { return G; }, S: () => S, start: i => startLevel(i), fire, setScoped, setMag, show, LEVELS, save,
-  aimAt(i, zone) { const a = G.animals[i]; const g = animalGeom(a); const z = zone ? a.def[zone] : [0.5, 0.55]; let nx = z[0]; if (g.mir) nx = 1 - nx; G.camX = g.left + nx * a.w; G.camY = g.top + z[1] * a.h; },
+  aimAt(i, zone) { const a = G.animals[i]; const g = animalGeom(a); const z = zone ? a.def[zone] : [0.5, 0.55]; let nx = z[0]; if (g.mir) nx = 1 - nx; const wx = g.left + nx * a.w, wy = g.top + z[1] * a.h; G.camX = wx; G.camY = wy; if (!G.scoped) { const Z = curZoom(); G.markX = W / 2; G.markY = H / 2; clampCam(); G.markX = W / 2 + (wx - G.camX) * Z; G.markY = H / 2 + (wy - G.camY) * Z; clampMark(); } },
   compensate() { const A = aimPoint(), pr = probe(A.x, A.y); if (!pr.d) return; const b = ballistics(pr.d), pp = pxPerM(pr.d); G.camX -= b.drift * pp; G.camY -= b.drop * pp; const s = swayOffset(); G.camX -= s.x; G.camY -= s.y; },
   freezeSway(on) { G.freeze = on; },
   plan(i, zone) { // screen point where the reticle should go to hit animal i's zone (with ballistic hold), for the QA bot
     const a = G.animals[i]; if (!a) return null; const g = animalGeom(a); const z = zone ? a.def[zone] : [0.5, 0.55]; let nx = z[0]; if (g.mir) nx = 1 - nx;
     const wx = g.left + nx * a.w, wy = g.top + z[1] * a.h; const b = ballistics(a.d), pp = pxPerM(a.d);
     const hx = wx - b.drift * pp, hy = wy - b.drop * pp; const Z = curZoom();
-    const A = G.scoped ? aimPoint() : { x: G.camX, y: G.camY }; const vcy = viewCY();
+    const A = aimPoint(); const vcy = G.scoped ? viewCY() : G.markY;
     return { x: (hx - A.x) * Z + W / 2, y: (hy - A.y) * Z + vcy, rx: W / 2, ry: vcy, k: G.scoped ? S.sens * 0.85 : 1, alive: a.alive && !a.fled, sp: a.sp, d: a.d, state: a.state };
   },
 };
