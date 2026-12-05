@@ -32,7 +32,7 @@ function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  if (G) { clampCam(); if (!G.scoped) { if (!G.markX) { G.markX = W / 2; G.markY = H / 2; } clampMark(); } }
+  if (G) { clampCam(); if (!G.scoped) { if (!G.markX) { G.markX = W / 2; G.markY = H / 2; } clampMark(); syncLookFromMark(); } else clampLook(); }
 }
 window.addEventListener('resize', resize);
 
@@ -45,7 +45,7 @@ function loadImg(src) {
   im.src = src; IMG[src] = { im, p }; return p;
 }
 const anSrc = s => 'assets/an/' + s + '.webp';
-const bgSrc = (b, t) => 'assets/bg/' + b + (t ? '_t' : '') + '.jpg';
+const bgSrc = (b, t) => 'assets/bg/' + b + (t ? '_t' : '') + '.webp';
 const MASK = {}; // species alpha masks for hit tests
 function buildMask(sp, im) {
   const mw = 220, mh = Math.round(im.height * mw / im.width);
@@ -242,7 +242,7 @@ async function startLevel(idx) {
   sps.forEach(s => { if (!MASK[s]) buildMask(s, IMG[anSrc(s)].im); });
   G = { idx, L, bg, bgW: bg.width, bgH: bg.height, f: L.zones[0].f, t: 0, timeLeft: L.time, ammo: L.ammo + weapon().ammo,
     shots: 0, hits: 0, vitals: 0, score: 0, kills: {}, killList: [], animals: [], parts: [], pending: [], scoped: false, mag: Math.min(6, upv('zoom')), hintN: 0,
-    camX: 0, camY: 0, markX: 0, markY: 0, breath: 1, holding: false, exhausted: 0, gaspT: 0, shake: 0, muffleOn: false, cycle: 0, recoil: 0, flash: 0, over: false, endT: -1, kc: null, wind: 0, windBase: 0, windDir: 1, swayT: Math.random() * 10,
+    camX: 0, camY: 0, lookX: 0, lookY: 0, markX: 0, markY: 0, breath: 1, holding: false, exhausted: 0, gaspT: 0, shake: 0, muffleOn: false, cycle: 0, recoil: 0, flash: 0, over: false, endT: -1, kc: null, wind: 0, windBase: 0, windDir: 1, swayT: Math.random() * 10,
     beatT: 0, alertAll: 0, paused: false, toastT: 0 };
   // ground luminance per zone (sample bg)
   const sc = document.createElement('canvas'); sc.width = 160; sc.height = Math.round(160 * G.bgH / G.bgW); const sx = sc.getContext('2d'); sx.drawImage(bg, 0, 0, sc.width, sc.height);
@@ -259,7 +259,7 @@ async function startLevel(idx) {
       for (let tries = 0; tries < 40; tries++) {
         const zi = pref[Math.random() * pref.length | 0], z = L.zones[zi];
         const nx = rnd(z.x0, z.x1), ny = rnd(z.y0, z.y1);
-        const ok = placed.every(p => Math.abs(p.nx - nx) > 0.05 || Math.abs(p.ny - ny) > 0.02);
+        const ok = placed.every(p => Math.abs(p.nx - nx) > 0.04 || Math.abs(p.ny - ny) > 0.02);
         best = { zi, z, nx, ny }; if (ok) break;
       }
       placed.push(best);
@@ -269,24 +269,63 @@ async function startLevel(idx) {
   Object.keys(L.targets).forEach(k => G.kills[k] = 0);
   resize();
   G.camX = G.bgW * (L.start || 0.5); G.camY = G.bgH * 0.55; clampCam();
-  // aim the opening view at the zone band
-  const zb = L.zones[0]; G.camY = G.bgH * (zb.y0 + zb.y1) / 2; clampCam();
+  // aim the opening view at the widest ground band
+  const zb = L.zones.reduce((a, z) => (z.x1 - z.x0) > (a.x1 - a.x0) ? z : a);
+  G.camY = G.bgH * (zb.y0 + zb.y1) / 2; clampCam();
+  G.lookX = G.camX; G.lookY = G.camY;
   G.markX = W / 2; G.markY = H / 2; G.mag = Math.min(G.mag, maxMag());
   setReverb(L.reverb); if (AU.echoOut) AU.echoOut.gain.value = L.id === 'canyon' ? 0.45 : 0.08;
   ambStart(L.amb, G.windBase);
   $('#loading').classList.remove('on');
   show('play'); $('#hud').classList.remove('scoped', 'kill'); buildMissionHud(); hint(T('hintPan'), 5);
 }
-function baseZoom() { return Math.max(H / G.bgH, W / G.bgW); }
-function maxMag() { const bz = baseZoom(), cap = Math.max(4, 3.2 / bz); return Math.min(upv('zoom'), cap); }
-function curZoom() { return baseZoom() * (G.scoped ? G.mag : 1); }
-function viewCY() { return G.scoped ? scopeGeom().cy : H / 2; }
-function scopeGeom() { const portrait = H > W; const r = portrait ? Math.min(W * 0.47, H * 0.32) : Math.min(H * 0.40, W * 0.30); return { cx: W / 2, cy: portrait ? H * 0.46 : H * 0.5, r }; }
+function fitZoom() { return Math.max(H / G.bgH, W / G.bgW); }
+function unsZoom() { return fitZoom() * 1.10; }
+function baseZoom() { return (G && G.scoped) ? fitZoom() : unsZoom(); }
+function maxMag() { const bz = fitZoom(), cap = Math.max(4, 3.2 / bz); return Math.min(upv('zoom'), cap); }
+function curZoom() { return G ? (G.scoped ? fitZoom() * G.mag : unsZoom()) : 1; }
+function scopeHome() { const portrait = H > W; return { cx: W / 2, cy: portrait ? H * 0.46 : H * 0.5 }; }
+function scopeRadius() { const portrait = H > W; return portrait ? Math.min(W * 0.445, H * 0.38) : Math.min(H * 0.46, W * 0.36); }
+function viewCY() { return G && G.scoped ? scopeHome().cy : H / 2; }
+function scopeGeom() {
+  const { cx: hx, cy: hy } = scopeHome(), r = scopeRadius();
+  if (!G || !G.scoped) return { cx: hx, cy: hy, r, hx, hy };
+  const Z = curZoom();
+  let cx = hx + (G.lookX - G.camX) * Z, cy = hy + (G.lookY - G.camY) * Z;
+  const m = 6;
+  cx = clamp(cx, r + m, W - r - m); cy = clamp(cy, r + m, H - r - m);
+  return { cx, cy, r, hx, hy };
+}
 function markPad() { return { l: Math.max(18, W * 0.04), r: Math.max(18, W * 0.04), t: Math.max(64, H * 0.10), b: Math.max(96, H * 0.18) }; }
 function clampCam() {
   const Z = curZoom(), hw = W / 2 / Z, cyOff = viewCY(), top = cyOff / Z, bot = (H - cyOff) / Z;
   G.camX = clamp(G.camX, Math.min(hw, G.bgW / 2), Math.max(G.bgW - hw, G.bgW / 2));
   G.camY = clamp(G.camY, Math.min(top, G.bgH / 2), Math.max(G.bgH - bot, G.bgH / 2));
+}
+function lookLead() {
+  const Z = curZoom(), r = scopeRadius(), m = 6, h = scopeHome();
+  return { x: Math.max(4, h.cx - (r + m)) / Z, y: Math.max(4, Math.min(h.cy, H - h.cy) - (r + m)) / Z };
+}
+function clampLook() {
+  if (!G) return;
+  G.lookX = clamp(G.lookX, 0, G.bgW); G.lookY = clamp(G.lookY, 0, G.bgH);
+  if (G.scoped) {
+    const lead = lookLead();
+    G.lookX = clamp(G.lookX, G.camX - lead.x, G.camX + lead.x);
+    G.lookY = clamp(G.lookY, G.camY - lead.y, G.camY + lead.y);
+  }
+}
+function markWorld() {
+  const Z = curZoom();
+  return { x: G.camX + (G.markX - W / 2) / Z, y: G.camY + (G.markY - H / 2) / Z };
+}
+function syncLookFromMark() { if (!G) return; const w = markWorld(); G.lookX = w.x; G.lookY = w.y; clampLook(); }
+function syncMarkFromLook() {
+  if (!G || G.scoped) return;
+  const Z = curZoom();
+  G.markX = W / 2 + (G.lookX - G.camX) * Z;
+  G.markY = H / 2 + (G.lookY - G.camY) * Z;
+  clampMark();
 }
 function clampMark() {
   if (!G || G.scoped) return;
@@ -299,12 +338,35 @@ function clampMark() {
   G.markY = clamp((wy - G.camY) * Z + H / 2, p.t, H - p.b);
 }
 function panUnscoped(dx, dy) {
-  const p = markPad(), Z = curZoom();
   G.markX += dx; G.markY += dy;
-  const ox = G.markX < p.l ? G.markX - p.l : G.markX > W - p.r ? G.markX - (W - p.r) : 0;
-  const oy = G.markY < p.t ? G.markY - p.t : G.markY > H - p.b ? G.markY - (H - p.b) : 0;
-  if (ox || oy) { const cx0 = G.camX, cy0 = G.camY; G.camX += ox / Z; G.camY += oy / Z; clampCam(); G.markX += (G.camX - cx0) * Z; G.markY += (G.camY - cy0) * Z; }
   clampMark();
+  syncLookFromMark();
+}
+function scopeSens() { return S.sens * 0.85 / (1 + Math.max(0, (G.mag || 4) - 4) * 0.08); }
+function followCam(dt) {
+  if (!G || G.kc || G.paused) return;
+  const Z = curZoom();
+  if (G.scoped) {
+    const k = 1 - Math.exp(-dt * 5.4);
+    G.camX += (G.lookX - G.camX) * k;
+    G.camY += (G.lookY - G.camY) * k;
+    clampCam(); clampLook();
+  } else {
+    const p = markPad();
+    const c = { l: p.l + 40, r: W - p.r - 40, t: p.t + 32, b: H - p.b - 32 };
+    const vx = G.markX < c.l ? (G.markX - c.l) / Z : G.markX > c.r ? (G.markX - c.r) / Z : 0;
+    const vy = G.markY < c.t ? (G.markY - c.t) / Z : G.markY > c.b ? (G.markY - c.b) / Z : 0;
+    if (!vx && !vy) return;
+    const k = (1 - Math.exp(-dt * 4.2)) * 5;
+    const dragging = ptrs.size >= 1;
+    if (dragging) {
+      G.camX += vx * k; G.camY += vy * k; clampCam();
+      syncLookFromMark();
+    } else {
+      G.camX += vx * k; G.camY += vy * k; clampCam();
+      syncMarkFromLook();
+    }
+  }
 }
 
 /* ---------------- simulation ---------------- */
@@ -328,9 +390,9 @@ function swayOffset() {
 function aimPoint() {
   const s = swayOffset(), sh = (G.shake || 0) * pxPerMil() * 8;
   const sx = s.x + (sh ? (Math.random() - 0.5) * sh : 0), sy = s.y + (sh ? (Math.random() - 0.5) * sh : 0);
-  if (G.scoped) return { x: G.camX + sx, y: G.camY + sy };
+  if (G.scoped) return { x: G.lookX + sx, y: G.lookY + sy };
   const Z = curZoom();
-  return { x: G.camX + (G.markX - W / 2) / Z + sx * 0.25, y: G.camY + (G.markY - H / 2) / Z + sy * 0.25 };
+  return { x: G.lookX + sx * 0.25, y: G.lookY + sy * 0.25 };
 }
 function windNow() { return G.windDir * (G.windBase + Math.sin(G.t * 0.31) * 0.5 + Math.sin(G.t * 0.87 + 1) * 0.25); }
 function animalGeom(a) {
@@ -533,6 +595,7 @@ function update(dt) {
   // fail: out of ammo
   if (!G.over && G.ammo <= 0 && !G.pending.length && !G.kc && G.cycle <= 0) { G.noAmmoT = (G.noAmmoT || 0) + dt; if (G.noAmmoT > 0.8) endLevel(false, 'ammo'); }
   if (G.over && !G.kc) { G.endT -= dt; if (G.endT <= 0 && !G.shown) { G.shown = true; showResult(); } }
+  if (!G.over) followCam(dt);
 }
 function respawn(a) { // fled animals wander back in somewhere else after a while
   const pref = (G.L.prefer && G.L.prefer[a.sp]) || G.L.zones.map((_, i) => i);
@@ -563,7 +626,7 @@ function render() {
   else {
     Z = curZoom(); vcy = viewCY();
     if (G.magAnim != null) { const e = easeOut(G.magAnim); Z = baseZoom() * lerp(Math.max(1, G.mag * 0.55), G.mag, e); }
-    if (G.scoped) { const A = aimPoint(); cx = A.x; cy = A.y; } else { cx = G.camX; cy = G.camY; }
+    cx = G.camX; cy = G.camY;
   }
   const left = cx - vcx / Z, top = cy - vcy / Z, vw = W / Z, vh = H / Z;
   ctx.fillStyle = '#0d110f'; ctx.fillRect(0, 0, W, H);
@@ -603,7 +666,53 @@ function render() {
   ctx.save(); ctx.globalAlpha = G.scoped || kv ? 0.6 : 0.4; ctx.translate(Math.random() * 192 | 0, Math.random() * 192 | 0); ctx.fillStyle = grainPat; ctx.globalCompositeOperation = 'overlay'; ctx.fillRect(-192, -192, W + 384, H + 384); ctx.restore();
   if (kv) { drawLetterbox(kv); return; }
   if (window.__dbgNoScope) {} else if (G.scoped) drawScope(Z); else drawOverview();
+  if (!G.kc) drawRadar();
   if (G.flash > 0) { ctx.fillStyle = `rgba(255,236,200,${G.flash * 0.22})`; ctx.fillRect(0, 0, W, H); }
+}
+function drawRadar() {
+  if (!G) return;
+  const need = sp => (G.L.targets[sp] || 0) - (G.kills[sp] || 0) > 0;
+  const list = G.animals.filter(a => a.alive && !a.fled && a.fade > 0.4 && (a.prot || (a.target && need(a.sp))));
+  const rw = Math.min(W * 0.58, 268), rh = 9;
+  const rx = (W - rw) / 2, ry = 64;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(rx, ry, rw, rh, 4); else ctx.rect(rx, ry, rw, rh);
+  ctx.fill(); ctx.stroke();
+  // current view band
+  const Z = curZoom(), vx0 = clamp((G.camX - W / 2 / Z) / G.bgW, 0, 1), vx1 = clamp((G.camX + W / 2 / Z) / G.bgW, 0, 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.fillRect(rx + vx0 * rw, ry, Math.max(2, (vx1 - vx0) * rw), rh);
+  // aim tick
+  const ax = rx + clamp(G.lookX / G.bgW, 0, 1) * rw;
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(ax, ry - 2); ctx.lineTo(ax, ry + rh + 2); ctx.stroke();
+  for (const a of list) {
+    const x = rx + clamp(a.x / G.bgW, 0, 1) * rw, y = ry + rh / 2;
+    ctx.fillStyle = a.prot ? 'rgba(90,210,200,0.95)' : 'rgba(242,181,68,0.95)';
+    ctx.beginPath();
+    if (a.prot) { ctx.moveTo(x, y - 3.2); ctx.lineTo(x + 3.2, y); ctx.lineTo(x, y + 3.2); ctx.lineTo(x - 3.2, y); ctx.closePath(); }
+    else ctx.arc(x, y, 2.4, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  // off-screen chevrons for remaining hunt targets
+  const homeY = G.scoped ? scopeHome().cy : H / 2;
+  for (const a of list) {
+    if (a.prot && !need(a.sp)) { /* still hint protected if off-screen */ }
+    const sx = (a.x - G.camX) * Z + W / 2, sy = (a.y - a.h * 0.5 - G.camY) * Z + homeY;
+    const off = sx < 18 || sx > W - 18 || sy < 18 || sy > H - 18;
+    if (!off) continue;
+    const cx = clamp(sx, 16, W - 16), cy = clamp(sy, 64, H - 110);
+    const dir = Math.atan2(sy - cy, sx - cx) || (sx < W / 2 ? Math.PI : 0);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(sx < 18 ? Math.PI : sx > W - 18 ? 0 : (sy < 64 ? -Math.PI / 2 : Math.PI / 2));
+    ctx.fillStyle = a.prot ? 'rgba(90,210,200,0.85)' : 'rgba(242,181,68,0.9)';
+    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6.5); ctx.lineTo(-5, 6.5); ctx.closePath(); ctx.fill();
+    ctx.restore(); void dir;
+  }
 }
 function drawOcclusion(a, Z, left, top) {
   const occH = a.h * (G.L.grade.occl === 'snow' ? 0.06 : 0.085);
@@ -702,22 +811,22 @@ function drawScope(Z) {
 /* ---------------- input ---------------- */
 const ptrs = new Map(); let pinch0 = 0, mag0 = 0, tapInfo = null, lastTap = { t: 0, x: 0, y: 0 };
 function zoomSteps() { return [2, 3, 4, 6, 8, 10].filter(z => z <= upv('zoom')); }
-function setMag(m) { G.mag = clamp(m, 2, maxMag()); clampCam(); }
+function setMag(m) { G.mag = clamp(m, 2, maxMag()); clampCam(); clampLook(); }
 function screenToWorld(x, y) { const Z = curZoom(), vcy = G.scoped ? viewCY() : H / 2; return { x: G.camX + (x - W / 2) / Z, y: G.camY + (y - vcy) / Z }; }
 function setScoped(on, at) {
   if (!G) return; if (on === G.scoped && !at) return;
   if (on) {
-    const w = at || screenToWorld(G.markX, G.markY);
+    const w = at || markWorld();
+    G.lookX = w.x; G.lookY = w.y;
     G.camX = w.x; G.camY = w.y; G.mag = Math.min(G.mag, maxMag());
+    G.scoped = true; clampCam(); clampLook();
   } else {
-    const w = at || { x: G.camX, y: G.camY };
-    G.scoped = false; clampCam();
-    const Z = curZoom();
-    G.markX = W / 2 + (w.x - G.camX) * Z;
-    G.markY = H / 2 + (w.y - G.camY) * Z;
-    clampMark();
+    const w = at || { x: G.lookX, y: G.lookY };
+    G.scoped = false; G.lookX = w.x; G.lookY = w.y;
+    clampCam();
+    syncMarkFromLook();
   }
-  G.scoped = on; G.holding = false; if (on) { G.magAnim = 0; } clampCam();
+  G.holding = false; if (on) { G.magAnim = 0; } clampCam();
   if (!on) { setAmbMuffle(false); G.muffleOn = false; }
   $('#hud').classList.toggle('scoped', on);
   if (on && G.hintN++ < 2) hint(T('hintScope'), 3.5);
@@ -733,7 +842,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId) || !G) return; const p = ptrs.get(e.pointerId); const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (ptrs.size === 1) {
-    if (G.scoped) { const Z = curZoom(), k = S.sens * 0.85; G.camX -= dx / Z * k; G.camY -= dy / Z * k; clampCam(); }
+    if (G.scoped) { const Z = curZoom(), k = scopeSens(); G.lookX += dx / Z * k; G.lookY += dy / Z * k; clampLook(); }
     else panUnscoped(dx, dy);
     if (tapInfo) tapInfo.moved += Math.abs(dx) + Math.abs(dy);
   } else if (ptrs.size === 2) {
@@ -929,15 +1038,15 @@ function openSettings(fromPause) {
 /* ---------------- test hooks (local QA only; no network) ---------------- */
 window.__wr = {
   get G() { return G; }, S: () => S, start: i => startLevel(i), fire, setScoped, setMag, show, LEVELS, save,
-  aimAt(i, zone) { const a = G.animals[i]; const g = animalGeom(a); const z = zone ? a.def[zone] : [0.5, 0.55]; let nx = z[0]; if (g.mir) nx = 1 - nx; const wx = g.left + nx * a.w, wy = g.top + z[1] * a.h; G.camX = wx; G.camY = wy; if (!G.scoped) { const Z = curZoom(); G.markX = W / 2; G.markY = H / 2; clampCam(); G.markX = W / 2 + (wx - G.camX) * Z; G.markY = H / 2 + (wy - G.camY) * Z; clampMark(); } },
-  compensate() { const A = aimPoint(), pr = probe(A.x, A.y); if (!pr.d) return; const b = ballistics(pr.d), pp = pxPerM(pr.d); G.camX -= b.drift * pp; G.camY -= b.drop * pp; const s = swayOffset(); G.camX -= s.x; G.camY -= s.y; },
+  aimAt(i, zone) { const a = G.animals[i]; const g = animalGeom(a); const z = zone ? a.def[zone] : [0.5, 0.55]; let nx = z[0]; if (g.mir) nx = 1 - nx; const wx = g.left + nx * a.w, wy = g.top + z[1] * a.h; G.lookX = wx; G.lookY = wy; G.camX = wx; G.camY = wy; clampCam(); clampLook(); if (!G.scoped) { G.lookX = wx; G.lookY = wy; syncMarkFromLook(); } },
+  compensate() { const A = aimPoint(), pr = probe(A.x, A.y); if (!pr.d) return; const b = ballistics(pr.d), pp = pxPerM(pr.d); const s = swayOffset(); G.lookX -= b.drift * pp + s.x; G.lookY -= b.drop * pp + s.y; G.camX = G.lookX; G.camY = G.lookY; clampCam(); clampLook(); },
   freezeSway(on) { G.freeze = on; },
   plan(i, zone) { // screen point where the reticle should go to hit animal i's zone (with ballistic hold), for the QA bot
     const a = G.animals[i]; if (!a) return null; const g = animalGeom(a); const z = zone ? a.def[zone] : [0.5, 0.55]; let nx = z[0]; if (g.mir) nx = 1 - nx;
     const wx = g.left + nx * a.w, wy = g.top + z[1] * a.h; const b = ballistics(a.d), pp = pxPerM(a.d);
     const hx = wx - b.drift * pp, hy = wy - b.drop * pp; const Z = curZoom();
-    const A = aimPoint(); const vcy = G.scoped ? viewCY() : G.markY;
-    return { x: (hx - A.x) * Z + W / 2, y: (hy - A.y) * Z + vcy, rx: W / 2, ry: vcy, k: G.scoped ? S.sens * 0.85 : 1, alive: a.alive && !a.fled, sp: a.sp, d: a.d, state: a.state };
+    const A = aimPoint(); const sg = G.scoped ? scopeGeom() : { cx: G.markX, cy: G.markY };
+    return { x: (hx - A.x) * Z + sg.cx, y: (hy - A.y) * Z + sg.cy, rx: sg.cx, ry: sg.cy, k: G.scoped ? scopeSens() : 1, alive: a.alive && !a.fled, sp: a.sp, d: a.d, state: a.state };
   },
 };
 
